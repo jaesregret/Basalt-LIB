@@ -1267,5 +1267,7 @@ function ThemeManager:ApplyToGroupbox(Groupbox: any)
     return ThemeManager:CreateThemeManager(Groupbox)
 end
 
-getgenv().ObsidianThemeManager = ThemeManager
+if getgenv then
+    getgenv().ObsidianThemeManager = ThemeManager
+end
 return ThemeManager

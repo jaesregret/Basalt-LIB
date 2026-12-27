@@ -1,5 +1,5 @@
 --!strict
--- Basalt 0.1.0, based on the Obsidian UI Library
+-- Basalt 0.3.0, based on the Obsidian UI Library
 
 --// Helper & Configuration Types
 export type Scheme = {
@@ -295,6 +295,14 @@ export type DropdownInfo = {
 }
 
 export type ViewportInfo = {
+    AutoRotate: boolean?,
+    RotationSpeed: number?,
+    Ambient: Color3?,
+    LightColor: Color3?,
+    LightDirection: Vector3?,
+    Grid: boolean?,
+    ShowReset: boolean?,
+    EmptyText: string?,
     Object: (BasePart | Model)?,
     Camera: Camera?,
     Clone: boolean?,
@@ -748,7 +756,11 @@ export type Dropdown = {
 export type Viewport = {
     Connections: { RBXScriptConnection },
     Destroyed: boolean,
-    Object: BasePart | Model,
+    Object: (BasePart | Model)?,
+    AutoRotate: boolean,
+    RotationSpeed: number,
+    SetAutoRotate: (self: Viewport, enabled: boolean, speed: number?) -> (),
+    SetLighting: (self: Viewport, ambient: Color3?, color: Color3?, direction: Vector3?) -> (),
     Camera: Camera,
     Interactive: boolean,
     AutoFocus: boolean,
@@ -757,7 +769,7 @@ export type Viewport = {
     Holder: Frame,
     ViewportFrame: ViewportFrame,
 
-    SetObject: (self: Viewport, Object: Instance, Clone: boolean?) -> (),
+    SetObject: (self: Viewport, Object: Instance?, Clone: boolean?) -> (),
     SetHeight: (self: Viewport, Height: number) -> (),
     Focus: (self: Viewport) -> (),
     SetCamera: (self: Viewport, Camera: Camera) -> (),
@@ -1313,6 +1325,7 @@ export type TabButtonsStyle = {
 }
 
 export type WindowAnimations = {
+    Enabled: boolean?,
     ToggleWindow: boolean?,
     TabSwitch: boolean?,
     Groupbox: boolean?,
@@ -1514,6 +1527,9 @@ export type Library = {
         Readout: number,
         Tick: number,
         Travel: number,
+        Ambient: Color3,
+        LightColor: Color3,
+        LightDirection: Vector3,
         Stroke: number,
         Radius: number,
         Small: number,

@@ -1,16 +1,24 @@
-## Basalt 0.2.0 — local
+# Changelog
 
-- AddChart com linha Bézier e barras, escala automática, faixa e unidades configuráveis.
-- Transição curta de abas, dropdown animado e resposta do slider ao clique.
-- Sincronização de fundo por evento. Exemplo de telemetria testado em Play no cliente.
+## Basalt 0.3.0
 
-## Basalt 0.1.0 — local
+- Centralized transition ownership, interruptible fades, shorter tab travel and delta-time slider response. Added a global animation switch.
+- Extended AddViewport with damped orbit and zoom, automatic rotation, fit controls, lighting, a theme-aware grid and an empty state. Visibility now controls camera updates.
+- Added a rangefinder built from Parts to both local examples. Guarded optional manager startup functions in Studio.
+- Translated the demos and documentation into English. Preserved both copyright notices.
 
-- Tema padrão monocromático e oito presets adicionais. O antigo Default continua disponível como Obsidian.
-- Marca, subtítulo, indicador, cantos decorativos e fundos opcionais.
-- Valores e atalhos monoespaçados, slider com régua, lista vazia e estados de controle.
-- Notificações por tipo, leitura de FPS, latência e hora no watermark, loading estático por padrão.
-- Exemplo local ou remoto, tipos estendidos e roteiro manual. Base original 9439493.
+## Basalt 0.2.0
+
+- Added line and bar charts with automatic scaling, configurable ranges, units and bounded sample history.
+- Updated tab, dropdown and slider transitions. Synchronized backgrounds through change events.
+- Added a Studio performance panel showing real client frame data.
+
+## Basalt 0.1.0
+
+- Added a monochrome default theme and eight additional presets. The old default remains available as Obsidian.
+- Added a logo, subtitle, optional markers, decorative corners and background patterns.
+- Updated typography, slider readouts, empty lists, notification kinds, loading and watermark telemetry.
+- Extended examples, types and manual testing instructions. Based on Obsidian 9439493.
 
 ## Obsidian
 

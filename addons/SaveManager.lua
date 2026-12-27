@@ -1126,5 +1126,7 @@ function SaveManager:BuildConfigSection(Tab: any, IconName: string)
     return ConfigurationBox
 end
 
-SaveManager:BuildFolderTree()
+if makefolder then
+    SaveManager:BuildFolderTree()
+end
 return SaveManager

@@ -1,141 +1,169 @@
-# Basalt
+# Basalt 0.3.0
 
-[Recursos](#catálogo-de-recursos) · [Demonstração](#demonstração-no-studio) · [Uso local](#uso-local) · [Gráficos](#gráficos) · [English](#english) · [Example.lua](Example.lua) · [API](Library.d.luau) · [Testes](TESTAR.md)
+A Luau UI library for Roblox, forked from [Obsidian](https://github.com/deividcomsono/Obsidian) at `9439493`. The default theme uses grayscale surfaces, BuilderSans labels, RobotoMono values and a 4 px spacing grid.
 
-![Basalt no Roblox Studio](assets/Basalt.jpg)
+[Quick start](#quick-start) · [3D viewer](#3d-viewer) · [Motion](#motion) · [Charts](#charts) · [Components](#components) · [Themes](#themes) · [Type definitions](Library.d.luau) · [Changelog](CHANGELOG.md)
 
-## Português
+![Basalt showing a rangefinder camera built from Roblox Parts](assets/Viewport.jpg)
 
-Basalt é um fork de interface do [Obsidian](https://github.com/deividcomsono/Obsidian), baseado no commit `9439493`. A janela usa três colunas como marca, uma barra na aba selecionada e uma régua abaixo do valor dos sliders. O tema inicial combina BuilderSans e RobotoMono.
+## Quick start
 
-### Catálogo de recursos
+For a local Studio demo, put a ModuleScript named `Library` and one LocalScript in `StarterPlayerScripts`. Copy [Library.lua](Library.lua) into the ModuleScript and [examples/Charts.lua](examples/Charts.lua) into the LocalScript. Start Play. **Right Shift** hides and reopens this demo.
 
-| Categoria | O que dá para fazer | Métodos principais |
-| --- | --- | --- |
-| Janela | Redimensionar, encaixar nas bordas e compactar a barra lateral | `CreateWindow`, `SetSnapping`, `SetCompact`, `SetSidebarWidth` |
-| Navegação | Criar abas comuns, personalizadas, de chave e subabas | `AddTab`, `AddCustomTab`, `AddKeyTab`, `AddSubTab` |
-| Organização | Separar controles em colunas, caixas recolhíveis e abas internas | `AddLeftGroupbox`, `AddRightGroupbox`, `AddLeftTabbox`, `AddRightTabbox` |
-| Conteúdo condicional | Mostrar uma seção conforme o valor de outro controle | `AddDependencyBox`, `AddDependencyGroupbox`, `SetupDependencies` |
-| Texto e ações | Inserir rótulos, divisores com título, botões e sub-botões | `AddLabel`, `AddDivider`, `AddButton` |
-| Estados | Alternar opções com interruptores e caixas de seleção | `AddToggle`, `AddCheckbox`, `SetDisabled`, `SetVisible` |
-| Valores | Editar texto e números, ajustar intervalos e formatar valores | `AddInput`, `AddSlider`, `SetValue` |
-| Listas | Buscar opções, selecionar uma ou várias e separar grupos | `AddDropdown`, `DropdownDivider` |
-| Complementos | Associar cor, transparência, atalho ou painel de ajustes a controles compatíveis | `AddColorPicker`, `AddKeyPicker`, `AddSettings` |
-| Gráficos | Exibir linhas ou barras, limites, unidade e histórico de até 64 amostras | `AddChart`, `Push`, `SetValues` |
-| Mídia | Mostrar imagem, vídeo, modelo 3D ou uma interface própria | `AddImage`, `AddVideo`, `AddViewport`, `AddUIPassthrough` |
-| Avisos | Exibir notificações temporizadas, diálogos, dicas e menus de contexto | `Notify`, `AddDialog`, `AddTooltip`, `AddContextMenu` |
-| Carregamento | Indicar progresso, trocar mensagens e mostrar erros | `CreateLoading`, `SetMessage`, `SetCurrentStep`, `ShowErrorPage` |
-| Sobreposições | Arrastar rótulos e botões ou exibir FPS, ping e hora | `AddDraggableLabel`, `AddDraggableButton`, `AddDraggableImageButton`, `SetWatermarkVisibility` |
-| Aparência | Ajustar escala, fonte, cantos, fundo e animações | `SetDPIScale`, `SetFont`, `SetCornerRadius`, `SetBackgroundImage`, `SetAnimations` |
-| Eventos e limpeza | Reagir a mudanças, registrar conexões e encerrar a interface | `OnChanged`, `GiveSignal`, `OnUnload`, `Unload` |
-
-Os métodos pertencem a objetos diferentes. Por exemplo, `Library:CreateWindow()` cria a janela, `Window:AddTab()` cria uma aba e `box:AddSlider()` adiciona um controle à caixa. Consulte [as assinaturas da API](Library.d.luau) para ver os parâmetros de cada método.
-
-### Demonstração no Studio
-
-Escolha um dos dois exemplos para iniciar.
-
-- [Charts.lua](examples/Charts.lua) usa apenas a biblioteca. Pressione **Shift direito** para ocultar ou reabrir a janela.
-- [Example.lua](Example.lua) apresenta mais componentes e integra os dois gerenciadores opcionais.
-
-| Aba de Charts.lua | O que experimentar |
+| Demo tab | What to try |
 | --- | --- |
-| Painel | Acompanhe FPS e tempo de quadro, ligue as métricas e altere o canal. |
-| Controles | Troque o atalho, abra o seletor de cor e selecione várias camadas. |
-| Avisos | Compare os quatro tipos de notificação e abra o diálogo de confirmação. |
-| Aparência | Ajuste a escala e os cantos. O botão Descarregar encerra a interface. |
+| Dashboard | Inspect frame rate and frame time, toggle the watermark and change the channel. |
+| 3D viewer | Drag the camera model, zoom, recenter, change lighting and turn motion off. |
+| Controls | Rebind the shortcut, select a color and choose multiple layers. |
+| Alerts | Preview four notification types and dismiss a dialog. |
+| Appearance | Change DPI and corner radius. Unload closes the UI and disconnects it. |
 
-### Gerenciadores opcionais
+For the larger [Example.lua](Example.lua), use it in place of Charts.lua and add a sibling folder named `addons` with ModuleScripts named [ThemeManager](addons/ThemeManager.lua) and [SaveManager](addons/SaveManager.lua). Run one demo at a time. The example prefers local modules. The optional remote loader uses the [Basalt-LIB raw root](https://raw.githubusercontent.com/jaesregret/Basalt-LIB/main/Library.lua) and requires HTTP and dynamic code loading. In Studio, use local modules. The inherited external icon providers are optional.
 
-- [ThemeManager](addons/ThemeManager.lua) inclui **27 temas**, verificação de contraste, temas personalizados e importação e exportação em JSON.
-- [SaveManager](addons/SaveManager.lua) salva e restaura configurações, permite ignorar controles e define qual perfil carregar automaticamente.
-
-A persistência em disco depende das funções de arquivo disponíveis no ambiente. No Studio, o exemplo completo permite experimentar os temas em memória.
-
-### Uso local
-
-Monte `Library.lua` como ModuleScript chamado `Library` e os dois gerenciadores como ModuleScripts dentro da pasta `addons`. Coloque [Example.lua](Example.lua) como LocalScript ao lado de Library em um contexto de cliente, por exemplo StarterPlayerScripts. Deixe `repo` vazio. Abra a aba Panel para testar notificações, diálogo e watermark. O exemplo oferece temas em memória quando faltam as funções de arquivo usadas pelos addons. Os ícones externos dependem do provedor configurado no Obsidian.
+### Minimal window
 
 ```lua
 local Library = require(script.Parent.Library)
 local Window = Library:CreateWindow({
     Title = "Basalt",
-    Subtitle = "Painel 01",
-    Footer = "0.2.0",
-    Pattern = "Dots",
-    ShowLogo = true,
-    CornerMarks = true,
-    ActiveMarker = true,
-    TabButtonsStyle = { Indicator = true },
+    Subtitle = "Client monitor",
+    Footer = "0.3.0",
+    Center = true,
+    Pattern = "None",
+    Animations = { Enabled = true, ToggleWindow = true, TabSwitch = true, Dropdown = true },
 })
-local box = Window:AddTab("Tela"):AddLeftGroupbox("Leitura")
-box:AddDivider("Escala")
-box:AddSlider("Scale", { Text = "Valor", Min = 0, Max = 100, Default = 40, Rounding = 0 })
-Library:SetWatermarkVisibility(true)
-Library:Notify({ Kind = "Info", Title = "Escala", Description = "40 / 100", Time = 4 })
+local tab = Window:AddTab("Dashboard")
+local box = tab:AddLeftGroupbox("Preview")
+box:AddDivider("Display")
+box:AddSlider("Intensity", { Text = "Intensity", Default = 64, Min = 0, Max = 100, Rounding = 0 })
 ```
 
-### Gráficos
+The following snippets use the same `Library`, `Window`, `tab` and `box`. Give each control a unique ID.
 
-Use [Charts.lua](examples/Charts.lua) como LocalScript ao lado do ModuleScript Library. O exemplo mostra FPS por intervalo e o maior tempo de quadro em cada intervalo de aproximadamente 250 ms. Ao ocultar a janela ou mudar de aba, a coleta pausa. A escala automática se adapta às amostras visíveis. Use Min e Max para fixar os limites.
+## 3D viewer
+
+`AddViewport` accepts a BasePart, a Model or an empty slot. The viewer orbits the center of the model bounds, so an offset pivot does not move the subject out of frame. Fit uses all eight bounding-box corners, the viewport aspect ratio and the camera field of view. Auto rotation reserves space for the model as it turns. Small objects can use a narrower field of view on a library-owned camera.
 
 ```lua
--- Continue o exemplo anterior usando a mesma caixa.
-local chart = box:AddChart("Latency", {
-    Mode = "Line", -- ou "Bars"
-    Unit = "ms", Capacity = 32, Decimals = 1,
+local model = Instance.new("Model")
+for i = 1, 3 do
+    local part = Instance.new("Part")
+    part.Anchored = true
+    part.Size = Vector3.new(1, i, 1)
+    part.Position = Vector3.new((i - 2) * 1.2, i / 2, 0)
+    part.Parent = model
+end
+
+local viewer = box:AddViewport("Model", {
+    Object = model,
+    Clone = false,
+    Interactive = true,
+    Height = 240,
+    AutoRotate = true,
+    RotationSpeed = 12,
+    Grid = true,
+    ShowReset = true,
+    Ambient = Color3.fromRGB(150, 150, 150),
+    LightColor = Color3.fromRGB(240, 240, 240),
+    LightDirection = Vector3.new(-1, -1, -0.7),
+})
+```
+
+Drag with either mouse button or one finger to orbit. Use the wheel or a two-finger pinch to zoom. **Recenter** restores the fitted view. Interaction pauses automatic rotation until 1.25 seconds after release. The demo uses a [rangefinder made from Parts](Example.lua) and includes an empty-state toggle.
+
+| Option | Default | Behavior |
+| --- | --- | --- |
+| `Object`, `Camera` | Optional | Supply a Part or Model and optionally your own Camera. |
+| `Clone` | true | The initial object is cloned. With false, the viewer takes ownership of the supplied instance. |
+| `AutoFocus` | true | Fit on mounting and resizing. Set false to preserve custom framing. |
+| `Interactive` | false | Enable mouse and touch controls. |
+| `Height`, `Visible` | 200, true | Control the layout and visibility. |
+| `AutoRotate`, `RotationSpeed` | false, 18 | Degrees per second. Negative values reverse direction. |
+| `Grid`, `ShowReset` | true, true | Toggle the theme-aware grid and Recenter button separately. |
+| `EmptyText` | No model | Displayed when there is no object or the model has no parts. |
+| `Ambient`, `LightColor`, `LightDirection` | Neutral | Set two Color3 values and a Vector3 light direction. |
+
+| Method | Result |
+| --- | --- |
+| `viewer:SetObject(object, clone)` | Replace the current object. Pass true to clone the replacement. The previous owned object is destroyed. Pass nil to clear the view. |
+| `viewer:Focus()` | Recalculate bounds after changing geometry and restore the fitted camera. |
+| `viewer:Rotate(yaw, pitch)`, `viewer:Zoom(amount)` | Rotate in degrees or zoom by a distance in studs. Positive zoom moves inward. |
+| `viewer:SetDistance(studs)`, `viewer:GetDistance()` | Set or read the distance from the bounds center. Zoom limits scale with fit distance and near clipping. |
+| `viewer:SetAutoRotate(enabled, speed)` | Change automatic rotation and optionally its speed. |
+| `viewer:SetLighting(ambient, color, direction)` | Change lighting. Pass nil to preserve any component. |
+| `SetCamera`, `SetCameraCFrame`, `GetCameraCFrame`, `SetFieldOfView`, `LookAt` | Use the existing camera API. Call Focus after a field-of-view change to refit. |
+| `SetInteractive`, `SetVisible`, `SetHeight`, `Destroy` | Change input, visibility and layout or release this viewer. |
+
+Camera updates stop when the viewer is hidden, fully clipped, off screen or idle. Destroying the viewer or calling `Library:Unload()` releases the render connection, input listeners and owned camera.
+
+## Motion
+
+Transitions use TweenService with **Quad Out** over **120–180 ms**. A new tween cancels the previous tween affecting the same property. Window fades reverse from their current opacity and interrupted dropdown transitions reuse the current height. Slider tracking, camera damping, auto rotation and the optional loading spinner use elapsed time. Notification timers and timed button waits follow their configured durations.
+
+```lua
+Window:SetAnimations({ Enabled = false }) -- disable motion, including auto rotation
+Window:SetAnimations({ Enabled = true, TabSwitch = true, Dropdown = true }, 0.16, 8, "bottom")
+```
+
+Pass the same flags through `CreateWindow({ Animations = ... })`. The individual flags are `ToggleWindow`, `TabSwitch`, `Groupbox`, `Dropdown`, `KeyPicker` and `ColorPicker`. The optional arguments after the flags set tab duration in seconds, travel in pixels and direction. Duration is clamped to 0.12–0.18 seconds. The default travel is 8 pixels. Set `LoadingIconTweenTime` to zero for a stationary loading icon.
+
+## Charts
+
+![Live frame rate and frame time plots in the Studio client](assets/Basalt.jpg)
+
+```lua
+local chart = tab:AddRightGroupbox("Latency"):AddChart("Latency", {
+    Mode = "Line", Unit = "ms", Decimals = 1, Capacity = 32,
     Values = { 14, 18, 12, 13, 16 },
 })
 chart:Push(15.4)
-chart:SetValues({}) -- limpa a série
+chart:SetValues({}) -- clear the series
 ```
 
-Cada gráfico armazena de 2 a 64 amostras. Use um identificador exclusivo por controle. O gráfico não inicia um loop próprio. O exemplo cria uma única conexão gerenciada pela biblioteca para os dois gráficos.
+Choose `Line` or `Bars`. History holds 2–64 finite samples. Set `Min` and `Max` for fixed bounds or omit them for automatic scaling. Set `Height`, `StartLabel`, `EndLabel` and `Visible` for layout. Push appends one value and SetValues replaces the series. Charts reuse their drawing objects and do not start their own loops.
 
-### Opções
+The demo shares one connection between the two plots. Approximately every 250 ms it reports average FPS and peak frame time for that interval. Sampling pauses outside the Dashboard and when the window is hidden.
 
-| Campo | Uso |
-| --- | --- |
-| ShowLogo / Icon | false oculta a marca. Um ícone informado tem prioridade. |
-| Subtitle | String vazia remove a segunda linha. |
-| ActiveMarker / TabButtonsStyle.Indicator | Desligue separadamente o marcador no cabeçalho e a barra lateral. |
-| CornerMarks | false remove os cantos decorativos das caixas. |
-| Pattern | None, Grid, Dots ou Hatch. O padrão é None. |
-| Notify.Kind | Info, Success, Warning ou Error. Omita para o formato original. |
-| SetWatermarkVisibility | true inicia as leituras, false oculta e desconecta. SetWatermark(texto) seleciona texto manual. |
-| LoadingIconTweenTime | Zero por padrão. Valores positivos reativam a rotação antiga. |
+## Components
 
-Use `Library:Unload()` ao encerrar. Os controles de cor continuam mostrando o espectro e a cor escolhida. O tema Default é monocromático. O Default anterior se chama Obsidian. Os novos presets são Slate, Lichen, Copper, Fjord, Oxblood, Sand, Ink e Ash. [Verificação de contraste](VERIFICACAO.md).
+| Category | Supported features | API |
+| --- | --- | --- |
+| Window | Resize, dock and compact the sidebar | `CreateWindow`, `SetSnapping`, `SetCompact`, `SetSidebarWidth` |
+| Navigation | Standard tabs, key tabs, custom tabs and subtabs | `AddTab`, `AddCustomTab`, `AddKeyTab`, `AddSubTab` |
+| Layout | Two-column groups and nested tabboxes | `AddLeftGroupbox`, `AddRightGroupbox`, `AddLeftTabbox`, `AddRightTabbox` |
+| Dependencies | Show controls when other values match | `AddDependencyBox`, `AddDependencyGroupbox`, `SetupDependencies` |
+| Text and buttons | Labels, dividers, buttons and sub-buttons | `AddLabel`, `AddDivider`, `AddButton` |
+| State | Switches, checkboxes, disabled and hidden controls | `AddToggle`, `AddCheckbox`, `SetDisabled`, `SetVisible` |
+| Values | Text, numeric entry and sliders | `AddInput`, `AddSlider`, `SetValue` |
+| Lists | Searchable single and multiple selection with separators | `AddDropdown`, `DropdownDivider` |
+| Control add-ons | Color, transparency, shortcuts and settings | `AddColorPicker`, `AddKeyPicker`, `AddSettings` |
+| Charts | Lines, bars and bounded history | `AddChart`, `Push`, `SetValues` |
+| Media | Images, videos, 3D previews and custom UI | `AddImage`, `AddVideo`, `AddViewport`, `AddUIPassthrough` |
+| Feedback | Notifications, dialogs, tooltips and menus | `Notify`, `AddDialog`, `AddTooltip`, `AddContextMenu` |
+| Loading | Progress, messages and errors | `CreateLoading`, `SetMessage`, `SetCurrentStep`, `ShowErrorPage` |
+| Overlays | Draggable labels, buttons and metrics | `AddDraggableLabel`, `AddDraggableButton`, `AddDraggableImageButton`, `SetWatermarkVisibility` |
+| Appearance | Scale, fonts, corners, backgrounds and motion | `SetDPIScale`, `SetFont`, `SetCornerRadius`, `SetBackgroundImage`, `SetAnimations` |
+| Events | Changes, subscriptions and teardown | `OnChanged`, `GiveSignal`, `OnUnload`, `Unload` |
 
-### Distribuição
+## Themes
 
-Este checkout é local. Depois de publicar em uma conta autorizada, preencha apenas `repo` no exemplo com a raiz raw do fork, terminada em barra. O exemplo passa a raiz à biblioteca para os PNGs. Sem a raiz, a biblioteca usa os IDs de imagem originais. O carregador remoto herdado exige um ambiente que ofereça HTTP e carregamento dinâmico. Para o uso normal no Studio, use ModuleScripts. A publicação e o registro de pacotes não estão configurados.
+The [ThemeManager](addons/ThemeManager.lua) includes 27 presets, a contrast report and custom theme JSON. Default is monochrome. The original default is named Obsidian. The additional presets are Slate, Lichen, Copper, Fjord, Oxblood, Sand, Ink and Ash. See [contrast measurements](VERIFICATION.md).
 
-## English
+Use `ShowLogo`, `Subtitle`, `ActiveMarker`, `TabButtonsStyle.Indicator` and `CornerMarks` independently. A supplied `Icon` takes precedence over the logo. The background `Pattern` accepts `None`, `Grid`, `Dots` or `Hatch`. Use `Library:SetDPIScale(100)` for 100% scale.
 
-### Feature guide
+The [SaveManager](addons/SaveManager.lua) supports configuration JSON, ignored control IDs and automatic loading. Disk-backed profiles require the host's filesystem functions. The full example offers in-memory theme selection in Studio.
 
-| Area | Included |
-| --- | --- |
-| Layout | Resizable windows, snapping, compact sidebar, tabs, subtabs, groupboxes and conditional sections |
-| Controls | Buttons, labels, dividers, toggles, checkboxes, sliders, inputs, searchable dropdowns, color and key pickers |
-| Data and media | Line and bar charts, images, videos, 3D viewports and custom UI |
-| Feedback | Notifications, dialogs, tooltips, context menus, loading screens and a draggable watermark |
-| Appearance | DPI scaling, fonts, corners, animations, patterns and 27 built-in themes |
-| Optional managers | Theme and configuration JSON, contrast checks and automatic profile loading where file access is available |
+## Notifications and cleanup
 
-Press **Right Shift** in the chart demo to toggle the window. Explore Painel for live charts, Controles for inputs, Avisos for notifications and Aparência for scaling and cleanup.
+```lua
+Library:Notify({ Kind = "Success", Title = "Applied", Description = "Settings updated", Time = 4 })
+Library:SetWatermarkVisibility(true)
+```
 
-Use [Charts.lua](examples/Charts.lua) as a LocalScript next to Library. AddChart accepts Line or Bars. Push appends a finite value to a bounded history and SetValues replaces it. The example samples average FPS and peak frame duration roughly four times per second while its tab is visible.
+Notification kinds are `Info`, `Success`, `Warning` and `Error`. Omit Kind for the original layout. The watermark shows FPS, ping and local time. Hide it with `SetWatermarkVisibility(false)` or use `SetWatermark(text)` for manual text. Register external connections with `Library:GiveSignal(connection)` and shutdown callbacks with `Library:OnUnload(callback)`. Call `Library:Unload()` when finished.
 
-Basalt is a UI fork of Obsidian at `9439493`. It keeps the original controls, managers and method names. The default skin uses grayscale surfaces, BuilderSans labels and RobotoMono readouts. The code above is a minimal client example.
+## Project
 
-Place the Library ModuleScript beside the Example LocalScript, with ThemeManager and SaveManager under a sibling addons folder. Leave `repo` empty for local use. If the fork is published, set `repo` to its raw root with a trailing slash in environments supporting the original dynamic loader. Local clients without filesystem functions use in-memory themes. External icons depend on the upstream provider.
+[Implementation plan](PLAN.md) · [Manual test guide](TESTING.md) · [Verification](VERIFICATION.md) · [Upstream guide](https://docs.mspaint.cc/obsidian)
 
-Use the Panel tab to preview notifications and dialogs. Set ShowLogo, CornerMarks, ActiveMarker and TabButtonsStyle.Indicator independently. An empty Subtitle removes the second line. Pattern accepts None, Grid, Dots and Hatch. Notify accepts an optional Kind of Info, Success, Warning or Error. SetWatermarkVisibility starts or stops the live readout. SetWatermark switches to manual text. Call Library:Unload() when done.
-
-The previous default is available as Obsidian. The eight additional presets retain the original theme file format. Static checks do not establish in-game layout, input or cleanup behavior. See [manual checks](TESTAR.md) and the [upstream API guide](https://docs.mspaint.cc/obsidian).
-
-## Créditos / Credits
-
-[Obsidian](https://github.com/deividcomsono/Obsidian) by deividcomsono · [LinoriaLib](https://github.com/mstudio45/LinoriaLib) · [MIT](LICENSE) · Copyright (c) 2025 deividcomsono.
+Based on [Obsidian](https://github.com/deividcomsono/Obsidian) and [LinoriaLib](https://github.com/mstudio45/LinoriaLib). [MIT license](LICENSE). Copyright (c) 2025 deividcomsono and Copyright (c) 2026 Regret.

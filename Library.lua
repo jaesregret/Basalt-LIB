@@ -170,6 +170,9 @@ local Style = {
     Readout = 24,
     Tick = 12,
     Travel = 8,
+    Ambient = Color3.fromHex("929292"),
+    LightColor = Color3.fromHex("F0F0F0"),
+    LightDirection = Vector3.new(-1, -1, -0.6),
     Radius = 3,
     Stroke = 1,
     Small = 14,
@@ -276,7 +279,8 @@ local Library = {
     RotatingChevronTweenInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 
     Animations = {
-        ToggleWindow = false,
+        Enabled = true,
+        ToggleWindow = true,
         TabSwitch = true,
         Groupbox = false,
         Dropdown = true,
@@ -458,7 +462,8 @@ local Templates = {
 
         --// Animations \\--
         Animations = {
-            ToggleWindow = false,
+            Enabled = true,
+            ToggleWindow = true,
             TabSwitch = true,
             Groupbox = false,
             Dropdown = true,
@@ -802,6 +807,69 @@ local function StopTween(Tween: TweenBase, Destroy: boolean?)
     if Destroy == true then
         pcall(Tween.Destroy, Tween)
     end
+end
+
+-- Track ownership by instance and property. Independent effects can run together.
+local Motion = { views = {}, timers = {} }
+local owners = setmetatable({}, { __mode = "k" })
+local instant = TweenInfo.new(0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+function Motion.enabled()
+    return not Library.Unloaded and Library.Animations.Enabled ~= false
+end
+
+function Motion.create(target, info, goal)
+    local slots = owners[target]
+    if not slots then
+        slots = {}
+        owners[target] = slots
+    end
+    for key in goal do
+        local old = slots[key]
+        if old then
+            slots[key] = nil
+            StopTween(old)
+        end
+    end
+    local tween = TweenService:Create(target, if Motion.enabled() then info else instant, goal)
+    for key in goal do
+        slots[key] = tween
+    end
+    tween.Completed:Once(function()
+        for key in goal do
+            if slots[key] == tween then
+                slots[key] = nil
+            end
+        end
+    end)
+    return tween
+end
+
+-- Countdown indicators represent elapsed time, independent of transition duration.
+function Motion.timer(bar, duration, reverse)
+    if not Motion.enabled() or duration <= 0 then
+        return
+    end
+    local elapsed = 0
+    local connection
+    local function finish()
+        connection:Disconnect()
+        Motion.timers[connection] = nil
+    end
+    connection = RunService.Heartbeat:Connect(function(dt)
+        if not Motion.enabled() or not bar.Parent then
+            finish()
+            return
+        end
+        elapsed += dt
+        local t = math.min(elapsed / duration, 1)
+        bar.Size = UDim2.new(if reverse then 1 - t else t, 0, bar.Size.Y.Scale, bar.Size.Y.Offset)
+        if t >= 1 then
+            finish()
+        end
+    end)
+    Motion.timers[connection] = true
+    bar.Destroying:Once(finish)
 end
 
 local function Trim(Text: string)
@@ -1866,7 +1934,7 @@ local function SetIconProperties(Target: GuiObject, Properties: { [string]: any 
 end
 
 local function TweenIcon(Target: GuiObject, Properties: { [string]: any }): Tween
-    local Tween = TweenService:Create(Target, Library.TweenInfo, IconProperties(Target.ClassName, Properties))
+    local Tween = Motion.create(Target, Library.TweenInfo, IconProperties(Target.ClassName, Properties))
     Tween:Play()
 
     return Tween
@@ -2823,7 +2891,7 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
     end
 
     local BaseZIndex = TabContainer.ZIndex
-    if not (Library.Animations and Library.Animations.TabSwitch) then
+    if not (Motion.enabled() and Library.Animations.TabSwitch) then
         TabContainer.Visible = Showing
         TabContainer.Position = UDim2.fromScale(0, 0)
         TabContainer.ZIndex = BaseZIndex
@@ -2872,7 +2940,7 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
         TabContainer.Position = StartPosition
         TabContainer.Visible = true
 
-        local Tween = TweenService:Create(TabContainer, TweenInfo, {
+        local Tween = Motion.create(TabContainer, TweenInfo, {
             Position = UDim2.fromScale(0, 0)
         })
 
@@ -4017,7 +4085,7 @@ function Library:AddContextMenu(
                 return false
             end
 
-            if not (Library.Animations and Library.Animations[AnimationType] == true) then
+            if not (Motion.enabled() and Library.Animations[AnimationType] == true) then
                 return false
             end
 
@@ -4066,6 +4134,7 @@ function Library:AddContextMenu(
         Table.Active = true
         Menu.ZIndex = NestedParent and NestedParent.Menu.ZIndex + 1 or 1
 
+        local resumeSize = if Menu.Visible then Menu.Size else nil
         local TargetParent = if ParentGui == Overlay then Overlay else ParentGui
         Menu.Parent = nil
         Menu.Parent = TargetParent
@@ -4086,20 +4155,23 @@ function Library:AddContextMenu(
         if IsAnimated == true then
             local OpenSize = TargetSize
             if Table.AutoSizeY then
-                local FullHeight = Menu.AbsoluteSize.Y / Library.DPIScale
+                local FullHeight = if resumeSize and Table.OpenHeight
+                    then Table.OpenHeight
+                    else Menu.AbsoluteSize.Y / Library.DPIScale
+                Table.OpenHeight = FullHeight
 
                 Menu.AutomaticSize = Enum.AutomaticSize.None
                 OpenSize = UDim2.new(TargetSize.X.Scale, TargetSize.X.Offset, 0, FullHeight)
             end
 
-            Menu.Size = UDim2.new(OpenSize.X.Scale, OpenSize.X.Offset, 0, 0)
+            Menu.Size = resumeSize or UDim2.new(OpenSize.X.Scale, OpenSize.X.Offset, 0, 0)
             Menu.Visible = true
 
-            local Tween = TweenService:Create(Menu, TweenInfo, { Size = OpenSize })
+            local Tween = Motion.create(Menu, TweenInfo, { Size = OpenSize })
             Table.OpenCloseTween = Tween
 
-            Tween.Completed:Once(function()
-                if Table.OpenCloseTween == Tween then
+            Tween.Completed:Once(function(state)
+                if state == Enum.PlaybackState.Completed and Table.OpenCloseTween == Tween then
                     StopTween(Table.OpenCloseTween, true)
                     Table.OpenCloseTween = nil
 
@@ -4179,11 +4251,11 @@ function Library:AddContextMenu(
             local CurrentSize = Menu.Size
             local CollapsedSize = UDim2.new(CurrentSize.X.Scale, CurrentSize.X.Offset, 0, 0)
 
-            local Tween = TweenService:Create(Menu, TweenInfo, { Size = CollapsedSize })
+            local Tween = Motion.create(Menu, TweenInfo, { Size = CollapsedSize })
             Table.OpenCloseTween = Tween
 
-            Tween.Completed:Once(function()
-                if Table.OpenCloseTween == Tween then
+            Tween.Completed:Once(function(state)
+                if state == Enum.PlaybackState.Completed and Table.OpenCloseTween == Tween then
                     StopTween(Table.OpenCloseTween, true)
                     Table.OpenCloseTween = nil
 
@@ -4211,7 +4283,7 @@ function Library:AddContextMenu(
     function Table:SetSize(Size)
         Table.Size = Size
 
-        if typeof(Size) ~= "function" or Table.Active then
+        if not Table.OpenCloseTween and (typeof(Size) ~= "function" or Table.Active) then
             Menu.Size = GetTargetSize()
         end
     end
@@ -4643,21 +4715,25 @@ do
         local MaxPickerWidth = 85
         local SlidingLabel
 
-        local SlideForwardTween
-        local SlideBackTween
+        local slideTween, overflow
         local WipeTween
         local Hovering = false
         local KeyTransitioning = false
         local CancelSlidingTweens = function()
-            if SlideForwardTween then
-                StopTween(SlideForwardTween, true)
-                SlideForwardTween = nil
+            if slideTween then
+                StopTween(slideTween, true)
+                slideTween = nil
             end
-
-            if SlideBackTween then
-                StopTween(SlideBackTween, true)
-                SlideBackTween = nil
+            overflow = nil
+        end
+        local function slide(active)
+            if not overflow then
+                return
             end
+            slideTween = Motion.create(SlidingLabel, Library.KeyPickerTransitionInfo, {
+                Position = UDim2.fromOffset(if active then -overflow else 4.5, 0),
+            })
+            slideTween:Play()
         end
 
         local Picker = New("TextButton", {
@@ -4713,13 +4789,13 @@ do
         local function TweenPickerTextTransparency(Transparency: number)
             StopTween(PickerHoverTween)
 
-            PickerHoverTween = TweenService:Create(Picker, Library.TweenInfo, {
+            PickerHoverTween = Motion.create(Picker, Library.TweenInfo, {
                 TextTransparency = Transparency,
             })
             PickerHoverTween:Play()
 
             if SlidingLabel then
-                TweenService:Create(SlidingLabel, Library.TweenInfo, {
+                Motion.create(SlidingLabel, Library.TweenInfo, {
                     TextTransparency = Transparency,
                 }):Play()
             end
@@ -4732,17 +4808,13 @@ do
                 return
             end
 
-            if SlideForwardTween then
-                SlideForwardTween:Play()
-            end
+            slide(true)
             TweenPickerTextTransparency(0)
         end))
 
         table.insert(KeyPicker.Connections, Picker.MouseLeave:Connect(function()
             Hovering = false
-            if SlideBackTween then
-                SlideBackTween:Play()
-            end
+            slide(false)
 
             if ParentObj.Disabled or KeyTransitioning then
                 return
@@ -5042,7 +5114,7 @@ do
                     return
                 end
 
-                TweenService:Create(Button, Library.TweenInfo, {
+                Motion.create(Button, Library.TweenInfo, {
                     BackgroundTransparency = 0.7,
                     TextTransparency = 0.1,
                 }):Play()
@@ -5053,7 +5125,7 @@ do
                     return
                 end
 
-                TweenService:Create(Button, Library.TweenInfo, {
+                Motion.create(Button, Library.TweenInfo, {
                     BackgroundTransparency = 1,
                     TextTransparency = 0.5,
                 }):Play()
@@ -5094,14 +5166,14 @@ do
             end))
 
             table.insert(KeyPicker.Connections, RemoveButton.MouseEnter:Connect(function()
-                TweenService:Create(RemoveButton, Library.TweenInfo, {
+                Motion.create(RemoveButton, Library.TweenInfo, {
                     BackgroundTransparency = 0.7,
                     TextTransparency = 0.1,
                 }):Play()
             end))
 
             table.insert(KeyPicker.Connections, RemoveButton.MouseLeave:Connect(function()
-                TweenService:Create(RemoveButton, Library.TweenInfo, {
+                Motion.create(RemoveButton, Library.TweenInfo, {
                     BackgroundTransparency = 1,
                     TextTransparency = 0.5,
                 }):Play()
@@ -5167,21 +5239,13 @@ do
 
                     local OverflowDistance = OffsetScale - LabelWidth - 4.5
                     if OverflowDistance > 0 then
-                        if TextChanged or not SlideForwardTween then
+                        if TextChanged or overflow ~= OverflowDistance then
                             SlidingLabel.Position = UDim2.fromOffset(4.5, 0)
                             CancelSlidingTweens()
 
-                            local transition = Library.KeyPickerTransitionInfo
-                            SlideForwardTween = TweenService:Create(SlidingLabel, transition, {
-                                Position = UDim2.fromOffset(-OverflowDistance, 0),
-                            })
-
-                            SlideBackTween = TweenService:Create(SlidingLabel, transition, {
-                                Position = UDim2.fromOffset(4.5, 0),
-                            })
-
+                            overflow = OverflowDistance
                             if Hovering then
-                                SlideForwardTween:Play()
+                                slide(true)
                             end
                         end
                     else
@@ -5206,7 +5270,9 @@ do
                     ToggleLabel.AbsoluteSize.X / Library.DPIScale
                 )
                 local PickerSize = IsForButton and UDim2.new(0, X + 9, 1, 0) or UDim2.fromOffset(X + 9, 21)
-                local IsAnimated = Library.Animations and Library.Animations.KeyPicker == true and Picker.Text ~= DisplayText
+                local IsAnimated = Motion.enabled()
+                    and Library.Animations.KeyPicker == true
+                    and Picker.Text ~= DisplayText
 
                 if WipeTween then
                     StopTween(WipeTween, true)
@@ -5230,7 +5296,7 @@ do
 
                 local WipeInfo = Library.KeyPickerTransitionInfo
                     or TweenInfo.new(Style.Normal, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-                local WipeOut = TweenService:Create(Picker, WipeInfo, { TextTransparency = 1 })
+                local WipeOut = Motion.create(Picker, WipeInfo, { TextTransparency = 1 })
                 WipeTween = WipeOut
 
                 WipeOut.Completed:Once(function()
@@ -5241,7 +5307,7 @@ do
                     Picker.Text = DisplayText
                     Picker.Size = PickerSize
 
-                    local WipeIn = TweenService:Create(Picker, WipeInfo, {
+                    local WipeIn = Motion.create(Picker, WipeInfo, {
                         TextTransparency = ParentObj.Disabled and 0.8 or (Hovering and 0 or 0.4),
                     })
                     WipeTween = WipeIn
@@ -5710,16 +5776,6 @@ do
 
             if MenuTable then
                 MenuTable:Destroy()
-            end
-
-            if IsForButton and SlideOverflow then
-                if SlideForwardTween then
-                    SlideForwardTween:Destroy()
-                end
-
-                if SlideBackTween then
-                    SlideBackTween:Destroy()
-                end
             end
 
             if Picker then
@@ -6255,13 +6311,13 @@ do
                 end))
 
                 table.insert(ColorPicker.Connections, Button.MouseEnter:Connect(function()
-                    TweenService:Create(Button, Library.TweenInfo, {
+                    Motion.create(Button, Library.TweenInfo, {
                         BackgroundTransparency = 0.7,
                     }):Play()
                 end))
 
                 table.insert(ColorPicker.Connections, Button.MouseLeave:Connect(function()
-                    TweenService:Create(Button, Library.TweenInfo, {
+                    Motion.create(Button, Library.TweenInfo, {
                         BackgroundTransparency = 1,
                     }):Play()
                 end))
@@ -6352,25 +6408,25 @@ do
         local PasteColorResetId = 0
 
         table.insert(ColorPicker.Connections, CopyColorButton.MouseEnter:Connect(function()
-            TweenService:Create(CopyColorButton, Library.TweenInfo, {
+            Motion.create(CopyColorButton, Library.TweenInfo, {
                 BackgroundColor3 = Library.Scheme.SelectedColor,
             }):Play()
         end))
 
         table.insert(ColorPicker.Connections, CopyColorButton.MouseLeave:Connect(function()
-            TweenService:Create(CopyColorButton, Library.TweenInfo, {
+            Motion.create(CopyColorButton, Library.TweenInfo, {
                 BackgroundColor3 = Library.Scheme.MainColor,
             }):Play()
         end))
 
         table.insert(ColorPicker.Connections, PasteColorButton.MouseEnter:Connect(function()
-            TweenService:Create(PasteColorButton, Library.TweenInfo, {
+            Motion.create(PasteColorButton, Library.TweenInfo, {
                 BackgroundColor3 = Library.Scheme.SelectedColor,
             }):Play()
         end))
 
         table.insert(ColorPicker.Connections, PasteColorButton.MouseLeave:Connect(function()
-            TweenService:Create(PasteColorButton, Library.TweenInfo, {
+            Motion.create(PasteColorButton, Library.TweenInfo, {
                 BackgroundColor3 = Library.Scheme.MainColor,
             }):Play()
         end))
@@ -6618,14 +6674,14 @@ do
 
             table.insert(ColorPicker.Connections, TextBoxInstance.Focused:Connect(function()
                 Library.Registry[Stroke].Color = "AccentColor"
-                TweenService:Create(Stroke, Library.TweenInfo, {
+                Motion.create(Stroke, Library.TweenInfo, {
                     Color = Library.Scheme.AccentColor,
                 }):Play()
             end))
 
             table.insert(ColorPicker.Connections, TextBoxInstance.FocusLost:Connect(function()
                 Library.Registry[Stroke].Color = "OutlineColor"
-                TweenService:Create(Stroke, Library.TweenInfo, {
+                Motion.create(Stroke, Library.TweenInfo, {
                     Color = Library.Scheme.OutlineColor,
                 }):Play()
             end))
@@ -7447,8 +7503,8 @@ do
                     return
                 end
 
-                TweenService:Create(Button.Base, Library.TweenInfo, { BackgroundColor3 = Library.Scheme.HoverColor }):Play()
-                Button.Tween = TweenService:Create(Button.Label, Library.TweenInfo, {
+                Motion.create(Button.Base, Library.TweenInfo, { BackgroundColor3 = Library.Scheme.HoverColor }):Play()
+                Button.Tween = Motion.create(Button.Label, Library.TweenInfo, {
                     TextTransparency = 0,
                 })
                 Button.Tween:Play()
@@ -7462,8 +7518,8 @@ do
                     return
                 end
 
-                TweenService:Create(Button.Base, Library.TweenInfo, { BackgroundColor3 = Library.Scheme.MainColor }):Play()
-                Button.Tween = TweenService:Create(Button.Label, Library.TweenInfo, {
+                Motion.create(Button.Base, Library.TweenInfo, { BackgroundColor3 = Library.Scheme.MainColor }):Play()
+                Button.Tween = Motion.create(Button.Label, Library.TweenInfo, {
                     TextTransparency = 0.4,
                 })
                 Button.Tween:Play()
@@ -7906,7 +7962,7 @@ do
                 return
             end
 
-            TweenService:Create(Label, Library.TweenInfo, {
+            Motion.create(Label, Library.TweenInfo, {
                 TextTransparency = Toggle.Value and 0 or 0.4,
             }):Play()
             SetIconProperties(CheckImage, { ImageColor3 = "OnAccentColor" })
@@ -8182,10 +8238,10 @@ do
                 return
             end
 
-            TweenService:Create(Label, Library.TweenInfo, {
+            Motion.create(Label, Library.TweenInfo, {
                 TextTransparency = Toggle.Value and 0 or 0.4,
             }):Play()
-            TweenService:Create(Ball, Library.TweenInfo, {
+            Motion.create(Ball, Library.TweenInfo, {
                 AnchorPoint = Vector2.new(Offset, 0),
                 Position = UDim2.fromScale(Offset, 0),
             }):Play()
@@ -8527,7 +8583,7 @@ do
             end
 
             Library.Registry[BoxStroke].Color = "AccentColor"
-            TweenService:Create(BoxStroke, Library.TweenInfo, {
+            Motion.create(BoxStroke, Library.TweenInfo, {
                 Color = Library.Scheme.AccentColor,
             }):Play()
         end))
@@ -8542,7 +8598,7 @@ do
             end
 
             Library.Registry[BoxStroke].Color = "OutlineColor"
-            TweenService:Create(BoxStroke, Library.TweenInfo, {
+            Motion.create(BoxStroke, Library.TweenInfo, {
                 Color = Library.Scheme.OutlineColor,
             }):Play()
         end))
@@ -8762,7 +8818,7 @@ do
         end
 
         local fillTween
-        local animateJump = false
+        local draggingFill = false
         function Slider:Display()
             if Library.Unloaded then
                 return
@@ -8800,12 +8856,10 @@ do
                 StopTween(fillTween, true)
                 fillTween = nil
             end
-            if animateJump then
-                fillTween = TweenService:Create(Fill, Library.TweenInfo, { Size = goal })
-                fillTween:Play()
-            else
-                Fill.Size = goal
+            if draggingFill then
+                return
             end
+            Fill.Size = goal
         end
 
         function Slider:OnChanged(Func)
@@ -8970,23 +9024,34 @@ do
                 Library.ActiveLoading.Sidebar.Container.ScrollingEnabled = false
             end
 
-            local firstPress = true
+            draggingFill = true
+            if fillTween then
+                StopTween(fillTween, true)
+                fillTween = nil
+            end
+            local dt = 0
             while IsDragInput(Input) and not Slider.Destroyed do
                 local Location = Mouse.X
-                local Scale = math.clamp((Location - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1)
+                local Scale = math.clamp((Location - Bar.AbsolutePosition.X) / math.max(1, Bar.AbsoluteSize.X), 0, 1)
 
                 local OldValue = Slider.Value
                 Slider.Value = Round(Slider.Min + ((Slider.Max - Slider.Min) * Scale), Slider.Rounding)
 
                 if Slider.Value ~= OldValue then
-                    animateJump = firstPress
                     Slider:Display()
-                    animateJump = false
                     Slider:RunChanged()
                 end
-                firstPress = false
-
-                RunService.RenderStepped:Wait()
+                local x = (Slider.Value - Slider.Min) / (Slider.Max - Slider.Min)
+                local alpha = if Motion.enabled() then 1 - math.exp(-42 * dt) else 1
+                local current = Fill.Size.X.Scale
+                Fill.Size = UDim2.new(current + (x - current) * alpha, 0, 0, Style.Stroke * 2)
+                dt = RunService.RenderStepped:Wait()
+            end
+            draggingFill = false
+            if not Slider.Destroyed and not Library.Unloaded then
+                local x = (Slider.Value - Slider.Min) / (Slider.Max - Slider.Min)
+                fillTween = Motion.create(Fill, Library.TweenInfo, { Size = UDim2.new(x, 0, 0, Style.Stroke * 2) })
+                fillTween:Play()
             end
 
             if Library.ActiveTab then
@@ -9202,14 +9267,14 @@ do
 
             table.insert(Dropdown.Connections, SearchBox.Focused:Connect(function()
                 Library.Registry[DisplayStroke].Color = "AccentColor"
-                TweenService:Create(DisplayStroke, Library.TweenInfo, {
+                Motion.create(DisplayStroke, Library.TweenInfo, {
                     Color = Library.Scheme.AccentColor,
                 }):Play()
             end))
 
             table.insert(Dropdown.Connections, SearchBox.FocusLost:Connect(function()
                 Library.Registry[DisplayStroke].Color = "OutlineColor"
-                TweenService:Create(DisplayStroke, Library.TweenInfo, {
+                Motion.create(DisplayStroke, Library.TweenInfo, {
                     Color = Library.Scheme.OutlineColor,
                 }):Play()
             end))
@@ -9883,10 +9948,10 @@ do
                     return
                 end
 
-                TweenService:Create(Container, Library.TweenInfo, {
+                Motion.create(Container, Library.TweenInfo, {
                     BackgroundTransparency = 0.5,
                 }):Play()
-                TweenService:Create(Button, Library.TweenInfo, {
+                Motion.create(Button, Library.TweenInfo, {
                     TextColor3 = Library.Scheme.FontColor,
                 }):Play()
 
@@ -9903,10 +9968,10 @@ do
                     return
                 end
 
-                TweenService:Create(Container, Library.TweenInfo, {
+                Motion.create(Container, Library.TweenInfo, {
                     BackgroundTransparency = 1,
                 }):Play()
-                TweenService:Create(Button, Library.TweenInfo, {
+                Motion.create(Button, Library.TweenInfo, {
                     TextColor3 = Library.Scheme.SecondaryColor,
                 }):Play()
 
@@ -10342,80 +10407,41 @@ do
         local Groupbox = self
         local Container = Groupbox.Container
 
-        local Dragging, Pinching = false, false
-        local LastMousePos, LastPinchDist = nil, 0
-
-        local ViewportObject = Info.Object
-        if Info.Clone and typeof(Info.Object) == "Instance" then
-            if Info.Object.Archivable then
-                ViewportObject = ViewportObject:Clone()
-            else
-                Info.Object.Archivable = true
-                ViewportObject = ViewportObject:Clone()
-                Info.Object.Archivable = false
+        local function prepare(object, clone)
+            if not object then
+                return nil
             end
+            assert(
+                typeof(object) == "Instance" and (object:IsA("BasePart") or object:IsA("Model")),
+                "Object must be a BasePart, Model or nil."
+            )
+            if not clone then
+                return object
+            end
+            local archivable = object.Archivable
+            object.Archivable = true
+            local ok, copy = pcall(object.Clone, object)
+            object.Archivable = archivable
+            assert(ok and copy, "Cannot clone viewport object")
+            return copy
         end
 
         local Viewport = {
             Connections = {},
             Destroyed = false,
-
-            Object = ViewportObject :: PVInstance,
-            Camera = if not Info.Camera then Instance.new("Camera") else Info.Camera,
+            Object = prepare(Info.Object, Info.Clone),
+            Camera = Info.Camera or Instance.new("Camera"),
             Interactive = Info.Interactive,
             AutoFocus = Info.AutoFocus,
+            AutoRotate = Info.AutoRotate == true,
+            RotationSpeed = Info.RotationSpeed or 18,
             Visible = Info.Visible,
             Type = "Viewport",
         }
-
-        assert(
-            typeof(Viewport.Object) == "Instance" and (Viewport.Object:IsA("BasePart") or Viewport.Object:IsA("Model")),
-            "Instance must be a BasePart or Model."
-        )
-
-        assert(
-            typeof(Viewport.Camera) == "Instance" and Viewport.Camera:IsA("Camera"),
-            "Camera must be a valid Camera instance."
-        )
-
-        local function GetModelSize(model): Vector3
-            if model:IsA("BasePart") then
-                return model.Size
-            end
-
-            return select(2, model:GetBoundingBox())
-        end
-
-        local function FocusCamera()
-            local ModelSize: Vector3 = GetModelSize(Viewport.Object)
-            local MaxExtent = math.max(ModelSize.X, ModelSize.Y, ModelSize.Z)
-            local CameraDistance = MaxExtent * 2
-            local ModelPosition = (Viewport.Object :: PVInstance):GetPivot().Position
-
-            Viewport.Camera.CFrame = CFrame.new(ModelPosition + Vector3.new(0, MaxExtent / 2, CameraDistance), ModelPosition)
-        end
-
-        local function GetPivotPosition()
-            return (Viewport.Object :: PVInstance):GetPivot().Position
-        end
-
-        local function OrbitCamera(Yaw: number, Pitch: number)
-            local Position = GetPivotPosition()
-            local Camera = Viewport.Camera
-
-            local RotationY = CFrame.fromAxisAngle(Vector3.new(0, 1, 0), Yaw)
-            Camera.CFrame = CFrame.new(Position) * RotationY * CFrame.new(-Position) * Camera.CFrame
-
-            local RotationX = CFrame.fromAxisAngle(Camera.CFrame.RightVector, Pitch)
-            local PitchedCFrame = CFrame.new(Position) * RotationX * CFrame.new(-Position) * Camera.CFrame
-
-            if PitchedCFrame.UpVector.Y > 0.1 then
-                Camera.CFrame = PitchedCFrame
-            end
-        end
-
-        local function ZoomCamera(Amount: number)
-            Viewport.Camera.CFrame += Viewport.Camera.CFrame.LookVector * Amount
+        assert(typeof(Viewport.Camera) == "Instance" and Viewport.Camera:IsA("Camera"), "Expected a Camera")
+        local ownedCamera = if not Info.Camera then Viewport.Camera else nil
+        local function bind(signal, callback)
+            table.insert(Viewport.Connections, signal:Connect(callback))
         end
 
         local Holder = New("Frame", {
@@ -10443,131 +10469,423 @@ do
             Parent = Box,
         })
 
+        if Info.Grid ~= false then
+            for i = 1, 11 do
+                for _, vertical in { true, false } do
+                    New("Frame", {
+                        BackgroundColor3 = "OutlineColor",
+                        BackgroundTransparency = if i == 6 then 0.15 else 0.55,
+                        Size = if vertical then UDim2.new(0, Style.Stroke, 1, 0) else UDim2.new(1, 0, 0, Style.Stroke),
+                        Position = if vertical then UDim2.fromScale(i / 12, 0) else UDim2.fromScale(0, i / 12),
+                        Parent = Box,
+                    })
+                end
+            end
+        end
         local ViewportFrame = New("ViewportFrame", {
             BackgroundTransparency = 1,
             Size = UDim2.fromScale(1, 1),
             Parent = Box,
+            Ambient = Info.Ambient or Style.Ambient,
+            LightColor = Info.LightColor or Style.LightColor,
+            LightDirection = Info.LightDirection or Style.LightDirection,
             CurrentCamera = Viewport.Camera,
             Active = Viewport.Interactive,
         })
+        Viewport.ViewportFrame = ViewportFrame
+        local empty = New("TextLabel", {
+            Text = Info.EmptyText or "No model",
+            TextColor3 = "SecondaryColor",
+            TextSize = Style.Small,
+            BackgroundTransparency = 1,
+            Size = UDim2.fromScale(1, 1),
+            Parent = Box,
+        })
+        local reset = New("TextButton", {
+            Name = "Recenter",
+            Text = "Recenter",
+            TextSize = Style.Small,
+            BackgroundColor3 = "SelectedColor",
+            AnchorPoint = Vector2.new(1, 0),
+            Position = UDim2.new(1, -Style.Grid, 0, Style.Grid),
+            Size = UDim2.fromOffset(Style.Grid * 19, Style.Grid * 6),
+            ZIndex = Box.ZIndex + 2,
+            Parent = Box,
+        })
+        New("UICorner", { CornerRadius = UDim.new(0, Library.CornerRadius), Parent = reset })
 
-        table.insert(Viewport.Connections, ViewportFrame.MouseEnter:Connect(function()
-            if not Viewport.Interactive then
+        local center, extent = Vector3.zero, Vector3.one
+        local yaw, pitch, radius = 0, 0, 1
+        local goalYaw, goalPitch, goalRadius = 0, 0, 1
+        local minRadius, maxRadius = 0.1, 10
+        local elevation = math.rad(16)
+        local pitchLimit = math.rad(84)
+        local mouse, touch, lastPoint
+        local pinch = 0
+        local resumeAt = 0
+        local render
+        local ready, onScreen, needsFit = false, false, false
+        local clipped = {}
+        local scrollLocks = {}
+
+        local function releaseScroll()
+            for side, previous in scrollLocks do
+                if side.Parent then
+                    side.ScrollingEnabled = previous
+                end
+            end
+            table.clear(scrollLocks)
+        end
+        local function stop()
+            if render then
+                render:Disconnect()
+                render = nil
+            end
+        end
+        local function cancelInput()
+            mouse, touch, lastPoint, pinch = nil, nil, nil, 0
+            releaseScroll()
+        end
+        local function draw()
+            local cp = math.cos(pitch)
+            local dir = Vector3.new(math.sin(yaw) * cp, math.sin(pitch), math.cos(yaw) * cp)
+            Viewport.Camera.CFrame = CFrame.lookAt(center + dir * radius, center)
+        end
+        local function syncAngles()
+            local offset = Viewport.Camera.CFrame.Position - center
+            radius = math.max(offset.Magnitude, 0.001)
+            yaw = math.atan2(offset.X, offset.Z)
+            pitch = math.asin(math.clamp(offset.Y / radius, -1, 1))
+            goalYaw, goalPitch, goalRadius = yaw, pitch, radius
+        end
+        local function bounds()
+            local object = Viewport.Object
+            ready = object ~= nil and (object:IsA("BasePart") or object:FindFirstChildWhichIsA("BasePart", true) ~= nil)
+            empty.Visible = not ready
+            reset.Visible = ready and Info.ShowReset ~= false
+            if not ready then
+                stop()
+                cancelInput()
                 return
             end
-
-            for _, Side in Groupbox.Tab.Sides do
-                Side.ScrollingEnabled = false
+            local cf, size
+            if object:IsA("BasePart") then
+                cf, size = object.CFrame, object.Size
+            else
+                cf, size = object:GetBoundingBox()
             end
-        end))
-
-        table.insert(Viewport.Connections, ViewportFrame.MouseLeave:Connect(function()
-            if not Viewport.Interactive then
-                return
+            center = cf.Position
+            -- Project the oriented box onto each world axis, even for offset pivots.
+            extent = (cf.RightVector:Abs() * size.X + cf.UpVector:Abs() * size.Y + cf.LookVector:Abs() * size.Z) * 0.5
+        end
+        local preferredFov = Viewport.Camera.FieldOfView
+        local function fit()
+            if ownedCamera == Viewport.Camera and Viewport.AutoFocus then
+                Viewport.Camera.FieldOfView = preferredFov
             end
-
-            for _, Side in Groupbox.Tab.Sides do
-                Side.ScrollingEnabled = true
+            local size = ViewportFrame.AbsoluteSize
+            local aspect = math.max(1, size.X) / math.max(1, size.Y)
+            local tanY = math.tan(math.rad(Viewport.Camera.FieldOfView) * 0.5)
+            local tanX = tanY * aspect
+            local near = math.abs(Viewport.Camera.NearPlaneZ) + 0.02
+            local r = math.max(extent.Magnitude, 0.001)
+            local distance = 0
+            local cp, sp = math.cos(elevation), math.sin(elevation)
+            -- Solve the frustum inequalities at all eight corners. A rotating object
+            -- uses a yaw-independent horizontal radius to avoid camera breathing.
+            for _, sx in { -1, 1 } do
+                for _, sy in { -1, 1 } do
+                    for _, sz in { -1, 1 } do
+                        local x, y, z = extent.X * sx, extent.Y * sy, extent.Z * sz
+                        local depth = sp * y + cp * z
+                        local height = math.abs(cp * y - sp * z)
+                        distance = math.max(distance, depth + 1.14 * math.max(math.abs(x) / tanX, height / tanY))
+                    end
+                end
             end
-        end))
-
-        table.insert(Viewport.Connections, ViewportFrame.InputBegan:Connect(function(input)
-            if not Viewport.Interactive then
-                return
+            if Viewport.AutoRotate then
+                local h = math.sqrt(extent.X ^ 2 + extent.Z ^ 2)
+                distance = math.max(
+                    distance,
+                    sp * extent.Y + h * math.sqrt(cp ^ 2 + (1.14 / tanX) ^ 2),
+                    math.abs(sp + 1.14 * cp / tanY) * extent.Y + math.abs(cp - 1.14 * sp / tanY) * h,
+                    math.abs(sp - 1.14 * cp / tanY) * extent.Y + math.abs(cp + 1.14 * sp / tanY) * h
+                )
             end
-
-            if input.UserInputType == Enum.UserInputType.MouseButton2 or (input.UserInputType == Enum.UserInputType.Touch and not Pinching) then
-                Dragging = true
-                LastMousePos = input.Position
+            if ownedCamera == Viewport.Camera and Viewport.AutoFocus then
+                local minFit = near + r
+                if distance < minFit then
+                    Viewport.Camera.FieldOfView = math.max(
+                        1,
+                        math.deg(2 * math.atan(tanY * math.max(0.001, distance - r * 0.5) / (minFit - r * 0.5)))
+                    )
+                end
             end
-        end))
-
-        table.insert(Viewport.Connections, UserInputService.InputEnded:Connect(function(input)
-            if Library.Unloaded then
-                return
-            end
-
-            if not Viewport.Interactive then
-                return
-            end
-
-            if input.UserInputType == Enum.UserInputType.MouseButton2 or input.UserInputType == Enum.UserInputType.Touch then
-                Dragging = false
-            end
-        end))
-
-        table.insert(Viewport.Connections, UserInputService.InputChanged:Connect(function(input)
-            if Library.Unloaded then
-                return
-            end
-
-            if not Viewport.Interactive or not Dragging or Pinching then
-                return
-            end
-
-            if
-                input.UserInputType == Enum.UserInputType.MouseMovement
-                or input.UserInputType == Enum.UserInputType.Touch
-            then
-                local MouseDelta = input.Position - LastMousePos
-                LastMousePos = input.Position
-
-                OrbitCamera(-MouseDelta.X * 0.01, -MouseDelta.Y * 0.01)
-            end
-        end))
-
-        table.insert(Viewport.Connections, ViewportFrame.InputChanged:Connect(function(input)
-            if not Viewport.Interactive then
-                return
-            end
-
-            if input.UserInputType == Enum.UserInputType.MouseWheel then
-                ZoomCamera(input.Position.Z * 2)
-            end
-        end))
-
-        table.insert(Viewport.Connections, UserInputService.TouchPinch:Connect(function(touchPositions, _, _, state)
-            if Library.Unloaded then
-                return
-            end
-
-            if not Viewport.Interactive or not Library:MouseIsOverFrame(ViewportFrame, touchPositions[1]) then
-                return
-            end
-
-            if state == Enum.UserInputState.Begin then
-                Pinching = true
-                Dragging = false
-                LastPinchDist = (touchPositions[1] - touchPositions[2]).Magnitude
-            elseif state == Enum.UserInputState.Change then
-                local currentDist = (touchPositions[1] - touchPositions[2]).Magnitude
-                local delta = (currentDist - LastPinchDist) * 0.1
-                LastPinchDist = currentDist
-                ZoomCamera(delta)
-            elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-                Pinching = false
-            end
-        end))
-
-        ;(Viewport.Object :: PVInstance).Parent = ViewportFrame
-        if Viewport.AutoFocus then
-            FocusCamera()
+            distance = math.max(distance, near + r)
+            minRadius = math.max(near + r * 0.25, distance * 0.28)
+            maxRadius = distance * 4
+            return distance
         end
 
-        function Viewport:SetObject(Object: Instance, Clone: boolean?)
-            assert(Object, "Object cannot be nil.")
-
-            if Clone then
-                Object = Object:Clone()
+        local function paused()
+            return mouse or touch or pinch > 0 or os.clock() < resumeAt
+        end
+        local function tickCamera(dt)
+            if not onScreen or not ready or Library.Unloaded or Viewport.Destroyed then
+                stop()
+                return
             end
+            local animate = Motion.enabled()
+            local spinning = animate and Viewport.AutoRotate and Viewport.RotationSpeed ~= 0
+            if spinning and not paused() then
+                local step = math.rad(Viewport.RotationSpeed) * dt
+                goalYaw += step
+                yaw += step
+            end
+            local alpha = if animate then 1 - math.exp(-dt * 22) else 1
+            yaw += (goalYaw - yaw) * alpha
+            pitch += (goalPitch - pitch) * alpha
+            radius += (goalRadius - radius) * alpha
+            local settled = math.abs(goalYaw - yaw) + math.abs(goalPitch - pitch) < 0.0001
+                and math.abs(goalRadius - radius) < maxRadius * 0.00001
+            if settled then
+                yaw, pitch, radius = goalYaw, goalPitch, goalRadius
+                if not spinning then
+                    stop()
+                end
+            end
+            if not settled or not spinning or not paused() then
+                draw()
+            end
+        end
+        local function wake()
+            if not ready or not onScreen or Viewport.Destroyed or Library.Unloaded then
+                return
+            end
+            if
+                goalYaw == yaw
+                and goalPitch == pitch
+                and goalRadius == radius
+                and not (Motion.enabled() and Viewport.AutoRotate and Viewport.RotationSpeed ~= 0)
+            then
+                stop()
+                return
+            end
+            if not Motion.enabled() then
+                tickCamera(0)
+            elseif not render then
+                render = RunService.RenderStepped:Connect(tickCamera)
+            end
+        end
+        local function focus(smooth)
+            bounds()
+            if not ready then
+                return
+            end
+            goalRadius = fit()
+            goalYaw = yaw - math.atan2(math.sin(yaw), math.cos(yaw))
+            goalPitch = elevation
+            needsFit = false
+            if not smooth then
+                yaw, pitch, radius = goalYaw, goalPitch, goalRadius
+                draw()
+            end
+            wake()
+        end
+        local function visibility()
+            if Viewport.Destroyed or Library.Unloaded then
+                stop()
+                return
+            end
+            local pos, size = ViewportFrame.AbsolutePosition, ViewportFrame.AbsoluteSize
+            local visible = Viewport.Visible and size.X > 0 and size.Y > 0 and Holder:IsDescendantOf(game)
+            local screen = workspace.CurrentCamera
+            if screen then
+                visible = visible
+                    and pos.X < screen.ViewportSize.X
+                    and pos.Y < screen.ViewportSize.Y
+                    and pos.X + size.X > 0
+                    and pos.Y + size.Y > 0
+            end
+            for _, ancestor in clipped do
+                if ancestor:IsA("ScreenGui") then
+                    visible = visible and ancestor.Enabled
+                elseif not ancestor.Visible then
+                    visible = false
+                elseif ancestor.ClipsDescendants then
+                    local p, s = ancestor.AbsolutePosition, ancestor.AbsoluteSize
+                    visible = visible
+                        and pos.X < p.X + s.X
+                        and pos.Y < p.Y + s.Y
+                        and pos.X + size.X > p.X
+                        and pos.Y + size.Y > p.Y
+                end
+                if not visible then
+                    break
+                end
+            end
+            onScreen = visible
+            if not visible then
+                stop()
+                cancelInput()
+            elseif needsFit then
+                focus(false)
+            else
+                wake()
+            end
+        end
+        local watchers = {}
+        local function clearWatchers()
+            for _, connection in watchers do
+                connection:Disconnect()
+            end
+            table.clear(watchers)
+            table.clear(clipped)
+        end
+        local function watchParents()
+            clearWatchers()
+            if Viewport.Destroyed or Library.Unloaded or not Holder.Parent then
+                onScreen = false
+                cancelInput()
+                stop()
+                return
+            end
+            local node = ViewportFrame
+            while node do
+                if node:IsA("GuiObject") or node:IsA("ScreenGui") then
+                    table.insert(clipped, node)
+                    local property = if node:IsA("ScreenGui") then "Enabled" else "Visible"
+                    table.insert(watchers, node:GetPropertyChangedSignal(property):Connect(visibility))
+                    if node:IsA("GuiObject") and node.ClipsDescendants then
+                        table.insert(watchers, node:GetPropertyChangedSignal("AbsoluteSize"):Connect(visibility))
+                    end
+                end
+                node = node.Parent
+            end
+            visibility()
+        end
+        bind(ViewportFrame.AncestryChanged, watchParents)
+        watchParents()
+        bind(ViewportFrame:GetPropertyChangedSignal("AbsolutePosition"), visibility)
+        bind(ViewportFrame:GetPropertyChangedSignal("AbsoluteSize"), function()
+            needsFit = Viewport.AutoFocus
+            visibility()
+        end)
+        Motion.views[Viewport] = visibility
+        local function interact()
+            resumeAt = os.clock() + 1.25
+            wake()
+        end
+        local function lockScroll()
+            if not ready or not onScreen or not Viewport.Interactive then
+                return
+            end
+            for _, side in clipped do
+                if side:IsA("ScrollingFrame") and scrollLocks[side] == nil then
+                    scrollLocks[side] = side.ScrollingEnabled
+                    side.ScrollingEnabled = false
+                end
+            end
+        end
+        local function zoomBy(factor)
+            goalRadius = math.clamp(goalRadius * factor, minRadius, maxRadius)
+            interact()
+        end
+        bind(reset.Activated, function()
+            cancelInput()
+            resumeAt = os.clock() + 1.25
+            focus(true)
+        end)
+        bind(ViewportFrame.MouseEnter, lockScroll)
+        bind(ViewportFrame.MouseLeave, releaseScroll)
+        bind(ViewportFrame.InputBegan, function(input)
+            if not (ready and onScreen and Viewport.Interactive) then
+                return
+            end
+            local kind = input.UserInputType
+            if kind == Enum.UserInputType.MouseButton2 or kind == Enum.UserInputType.MouseButton1 then
+                mouse = kind
+            elseif kind == Enum.UserInputType.Touch and not touch and pinch == 0 then
+                touch = input
+            else
+                return
+            end
+            lastPoint = input.Position
+            lockScroll()
+            interact()
+        end)
+        bind(UserInputService.InputEnded, function(input)
+            if input.UserInputType == mouse or input == touch then
+                cancelInput()
+                interact()
+            end
+        end)
+        bind(UserInputService.WindowFocusReleased, cancelInput)
+        bind(UserInputService.InputChanged, function(input)
+            if not lastPoint or pinch > 0 then
+                return
+            end
+            if input == touch or (mouse and input.UserInputType == Enum.UserInputType.MouseMovement) then
+                local delta = input.Position - lastPoint
+                lastPoint = input.Position
+                local factor = math.pi / math.max(1, ViewportFrame.AbsoluteSize.Y)
+                goalYaw -= delta.X * factor
+                goalPitch = math.clamp(goalPitch + delta.Y * factor, -pitchLimit, pitchLimit)
+                interact()
+            end
+        end)
+        bind(ViewportFrame.InputChanged, function(input)
+            if ready and onScreen and Viewport.Interactive and input.UserInputType == Enum.UserInputType.MouseWheel then
+                zoomBy(math.exp(-input.Position.Z * 0.14))
+            end
+        end)
+        bind(UserInputService.TouchPinch, function(positions, _, _, state)
+            if not (ready and onScreen and Viewport.Interactive) then
+                return
+            end
+            if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+                if pinch > 0 then
+                    cancelInput()
+                    interact()
+                end
+            elseif #positions >= 2 then
+                local separation = math.max(1, (positions[1] - positions[2]).Magnitude)
+                if state == Enum.UserInputState.Begin and Library:MouseIsOverFrame(ViewportFrame, positions[1]) then
+                    touch, lastPoint, pinch = nil, nil, separation
+                    lockScroll()
+                    interact()
+                elseif pinch > 0 then
+                    zoomBy(pinch / separation)
+                    pinch = separation
+                end
+            end
+        end)
 
+        local function mount()
             if Viewport.Object then
+                Viewport.Object.Parent = ViewportFrame
+            end
+            bounds()
+            if ready then
+                if not Viewport.AutoFocus then
+                    fit()
+                end
+                syncAngles()
+            end
+            needsFit = ready and Viewport.AutoFocus
+            visibility()
+        end
+        mount()
+
+        function Viewport:SetObject(Object: Instance?, Clone: boolean?)
+            local nextObject = prepare(Object, Clone)
+            cancelInput()
+            stop()
+            if Viewport.Object and Viewport.Object ~= nextObject then
                 Viewport.Object:Destroy()
             end
-
-            Viewport.Object = Object
-            ;(Viewport.Object :: PVInstance).Parent = ViewportFrame
-
+            Viewport.Object = nextObject
+            mount()
             QueueResize(Groupbox)
         end
 
@@ -10579,27 +10897,23 @@ do
         end
 
         function Viewport:Focus()
-            if not Viewport.Object then
-                return
-            end
-
-            FocusCamera()
+            focus(false)
         end
 
         function Viewport:SetCamera(Camera: Instance)
-            assert(
-                Camera and typeof(Camera) == "Instance" and Camera:IsA("Camera"),
-                "Camera must be a valid Camera instance."
-            )
-
+            assert(typeof(Camera) == "Instance" and Camera:IsA("Camera"), "Expected a Camera")
             Viewport.Camera = Camera
             ViewportFrame.CurrentCamera = Camera
+            fit()
+            syncAngles()
+            needsFit = false
         end
 
         function Viewport:SetCameraCFrame(NewCFrame: CFrame)
-            assert(typeof(NewCFrame) == "CFrame", "CFrame must be a valid CFrame.")
-
+            assert(typeof(NewCFrame) == "CFrame", "Expected a CFrame")
             Viewport.Camera.CFrame = NewCFrame
+            syncAngles()
+            needsFit = false
         end
 
         function Viewport:GetCameraCFrame(): CFrame
@@ -10607,65 +10921,98 @@ do
         end
 
         function Viewport:Rotate(Yaw: number, Pitch: number?)
-            if not Viewport.Object then
-                return
+            if ready then
+                yaw += math.rad(Yaw or 0)
+                pitch = math.clamp(pitch - math.rad(Pitch or 0), -pitchLimit, pitchLimit)
+                goalYaw, goalPitch = yaw, pitch
+                draw()
             end
-
-            OrbitCamera(math.rad(Yaw or 0), math.rad(Pitch or 0))
         end
 
         function Viewport:Zoom(Amount: number)
             assert(typeof(Amount) == "number", "Amount must be a number.")
-
-            ZoomCamera(Amount)
+            if ready then
+                Viewport:SetDistance(math.max(minRadius, radius - Amount))
+            end
         end
 
         function Viewport:LookAt(Target: Vector3?)
-            if not Target and not Viewport.Object then
-                return
+            if Target or ready then
+                Viewport.Camera.CFrame = CFrame.lookAt(Viewport.Camera.CFrame.Position, Target or center)
             end
-
-            Viewport.Camera.CFrame = CFrame.lookAt(Viewport.Camera.CFrame.Position, Target or GetPivotPosition())
         end
 
         function Viewport:SetDistance(Distance: number)
             assert(typeof(Distance) == "number" and Distance > 0, "Distance must be greater than 0.")
-            if not Viewport.Object then
-                return
+            if ready then
+                radius = math.clamp(Distance, minRadius, maxRadius)
+                goalRadius = radius
+                draw()
             end
-
-            local Position = GetPivotPosition()
-            local Offset = Viewport.Camera.CFrame.Position - Position
-            local Direction = Offset.Magnitude > 0 and Offset.Unit or -Viewport.Camera.CFrame.LookVector
-
-            Viewport.Camera.CFrame = CFrame.lookAt(Position + Direction * Distance, Position)
         end
 
         function Viewport:GetDistance(): number
-            if not Viewport.Object then
-                return 0
-            end
-
-            return (Viewport.Camera.CFrame.Position - GetPivotPosition()).Magnitude
+            return if ready then (Viewport.Camera.CFrame.Position - center).Magnitude else 0
         end
 
         function Viewport:SetFieldOfView(FieldOfView: number)
             assert(typeof(FieldOfView) == "number", "FieldOfView must be a number.")
-
             Viewport.Camera.FieldOfView = math.clamp(FieldOfView, 1, 120)
+            preferredFov = Viewport.Camera.FieldOfView
+            if ready then
+                fit()
+            end
+        end
+
+        function Viewport.SetAutoRotate(view, enabled: boolean, speed: number?)
+            local starting = enabled and not view.AutoRotate
+            view.AutoRotate = enabled
+            view.RotationSpeed = speed or view.RotationSpeed
+            if ready and starting and view.AutoFocus then
+                goalRadius = fit()
+            end
+            wake()
+        end
+
+        function Viewport.SetLighting(view, ambient: Color3?, color: Color3?, direction: Vector3?)
+            if view.Destroyed then
+                return
+            end
+            ViewportFrame.Ambient = ambient or ViewportFrame.Ambient
+            ViewportFrame.LightColor = color or ViewportFrame.LightColor
+            ViewportFrame.LightDirection = direction or ViewportFrame.LightDirection
         end
 
         function Viewport:SetInteractive(Interactive: boolean)
             Viewport.Interactive = Interactive
             ViewportFrame.Active = Interactive
+            if not Interactive then
+                cancelInput()
+            end
         end
 
         function Viewport:SetVisible(Visible: boolean)
             Viewport.Visible = Visible
-
-            Holder.Visible = Viewport.Visible
+            Holder.Visible = Visible
+            visibility()
             QueueResize(Groupbox)
         end
+
+        local function cleanup()
+            stop()
+            cancelInput()
+            clearWatchers()
+            Motion.views[Viewport] = nil
+            for _, connection in Viewport.Connections do
+                connection:Disconnect()
+            end
+            table.clear(Viewport.Connections)
+            if ownedCamera then
+                ownedCamera:Destroy()
+                ownedCamera = nil
+            end
+        end
+        bind(Holder.Destroying, cleanup)
 
         QueueResize(Groupbox)
 
@@ -10675,13 +11022,11 @@ do
         Options[Idx] = Viewport
 
         function Viewport:Destroy()
-            Viewport.Destroyed = true
-
-            if Viewport.Connections then
-                for _, Connection in Viewport.Connections do
-                    Connection:Disconnect()
-                end
+            if Viewport.Destroyed then
+                return
             end
+            Viewport.Destroyed = true
+            cleanup()
 
             if Holder then
                 Holder:Destroy()
@@ -11677,7 +12022,7 @@ function Library:UpdateNotificationPositions(Snap: boolean?)
             Data.PositionInitialized = true
 
         elseif FakeBackground.Position ~= Target then
-            TweenService:Create(FakeBackground, Library.NotifyTweenInfo, {
+            Motion.create(FakeBackground, Library.NotifyTweenInfo, {
                 Position = Target,
             }):Play()
         end
@@ -12018,13 +12363,12 @@ function Library:Notify(...)
 
         Library:UpdateNotificationPositions()
 
-        TweenService
-            :Create(Holder, Library.NotifyTweenInfo, {
+        Motion.create(Holder, Library.NotifyTweenInfo, {
                 Position = GetNotifySide() and UDim2.new(-1, -8, 0, -2) or UDim2.new(1, 8, 0, -2),
             })
             :Play()
 
-        task.delay(Library.NotifyTweenInfo.Time, function()
+        task.delay(if Motion.enabled() then Library.NotifyTweenInfo.Time else 0, function()
             Library.Notifications[FakeBackground] = nil
             FakeBackground:Destroy()
         end)
@@ -12075,7 +12419,7 @@ function Library:Notify(...)
     Data:Resize()
 
     FakeBackground.Visible = true
-    TweenService:Create(Holder, Library.NotifyTweenInfo, {
+    Motion.create(Holder, Library.NotifyTweenInfo, {
         Position = UDim2.fromOffset(0, 0),
     }):Play()
 
@@ -12085,7 +12429,7 @@ function Library:Notify(...)
         end
     end)
 
-    task.delay(Library.NotifyTweenInfo.Time, function()
+    task.delay(if Motion.enabled() then Library.NotifyTweenInfo.Time else 0, function()
         if Data.Persist then
             return
         elseif typeof(Data.Time) == "Instance" then
@@ -12093,11 +12437,9 @@ function Library:Notify(...)
                 task.wait()
             until DeletedInstance or Data.Destroyed
         else
-            TweenService
-                :Create(TimerFill, TweenInfo.new(Data.Time, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut), {
-                    Size = UDim2.fromScale(0, 1),
-                })
-                :Play()
+            if not Data.Destroyed and not Library.Unloaded then
+                Motion.timer(TimerFill, Data.Time, true)
+            end
             task.wait(Data.Time)
         end
 
@@ -12158,7 +12500,7 @@ function Library:CreateWindow(WindowInfo)
 
     Library.Animations = WindowInfo.Animations
     Library.TabTransitionInfo = TweenInfo.new(
-        math.max(0, WindowInfo.TabTransitionTime or Style.Slow),
+        math.clamp(WindowInfo.TabTransitionTime or Style.Slow, Style.Fast, Style.Slow),
         Enum.EasingStyle.Quad,
         Enum.EasingDirection.Out
     )
@@ -12703,14 +13045,14 @@ function Library:CreateWindow(WindowInfo)
 
         Library:GiveSignal(SearchBox.Focused:Connect(function()
             Library.Registry[SearchBoxStroke].Color = "AccentColor"
-            TweenService:Create(SearchBoxStroke, Library.TweenInfo, {
+            Motion.create(SearchBoxStroke, Library.TweenInfo, {
                 Color = Library.Scheme.AccentColor,
             }):Play()
         end))
 
         Library:GiveSignal(SearchBox.FocusLost:Connect(function()
             Library.Registry[SearchBoxStroke].Color = "OutlineColor"
-            TweenService:Create(SearchBoxStroke, Library.TweenInfo, {
+            Motion.create(SearchBoxStroke, Library.TweenInfo, {
                 Color = Library.Scheme.OutlineColor,
             }):Play()
         end))
@@ -12905,7 +13247,7 @@ function Library:CreateWindow(WindowInfo)
 
     --// Window Table \\--
     local Window = {}
-    local Fading = false
+    local FadeGroup
 
     local function SetUICorner(UICorner, Corner, HalfValue)
         local Current = UICorner[Corner]
@@ -13093,13 +13435,20 @@ function Library:CreateWindow(WindowInfo)
 
     function Window:SetAnimations(Animations: { [string]: boolean }?, TabTransitionTime: number?, TabSwipeOffset: number?, TabSwipeFrom: ("left" | "right" | "top" | "bottom" | string)?)
         if typeof(Animations) == "table" then
-            WindowInfo.Animations = Animations
-            Library.Animations = Animations
+            local settings = table.clone(Library.Animations)
+            for key, flag in Animations do
+                settings[key] = flag
+            end
+            WindowInfo.Animations = settings
+            Library.Animations = settings
+            for _, refresh in Motion.views do
+                refresh()
+            end
         end
 
         if typeof(TabTransitionTime) == "number" then
             local TweenInfo = TweenInfo.new(
-                math.max(0, TabTransitionTime or Style.Slow),
+                math.clamp(TabTransitionTime, Style.Fast, Style.Slow),
                 Enum.EasingStyle.Quad,
                 Enum.EasingDirection.Out
             )
@@ -14394,9 +14743,9 @@ function Library:CreateWindow(WindowInfo)
                 GroupboxContainer.Size = UDim2.new(1, 0, 0, ContainerSize)
                 GroupboxLine.Visible = not Groupbox.Collapsed
 
-                if CanAnimate and Library.Animations and Library.Animations.Groupbox and GroupboxHolder.Size ~= TargetSize then
+                if CanAnimate and Motion.enabled() and Library.Animations.Groupbox and GroupboxHolder.Size ~= TargetSize then
                     local TweenInfo = Library.GroupboxTweenInfo or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-                    local Tween = TweenService:Create(GroupboxHolder, TweenInfo, { Size = TargetSize })
+                    local Tween = Motion.create(GroupboxHolder, TweenInfo, { Size = TargetSize })
                     ResizeTween = Tween
 
                     Tween.Completed:Once(function()
@@ -14443,10 +14792,10 @@ function Library:CreateWindow(WindowInfo)
                 local TargetRotation = if Collapsed then 0 else 180
 
                 GroupboxContainer.Visible = not Collapsed
-                if Library.Animations and Library.Animations.Groupbox then
+                if Motion.enabled() and Library.Animations.Groupbox then
                     local TweenInfo = Library.GroupboxTweenInfo
                         or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-                    local Tween = TweenService:Create(GroupboxCollapseArrow, TweenInfo, { Rotation = TargetRotation })
+                    local Tween = Motion.create(GroupboxCollapseArrow, TweenInfo, { Rotation = TargetRotation })
                     CollapseArrowTween = Tween
 
                     Tween.Completed:Once(function()
@@ -14614,7 +14963,7 @@ function Library:CreateWindow(WindowInfo)
                 return
             end
 
-            TweenService:Create(TabLabel, Library.TweenInfo, {
+            Motion.create(TabLabel, Library.TweenInfo, {
                 TextTransparency = Hovering and 0.25 or 0.5,
             }):Play()
             if TabIcon then
@@ -14636,7 +14985,7 @@ function Library:CreateWindow(WindowInfo)
 
         local function SetButtonActive(Active: boolean)
             if TabStroke then
-                local StrokeTween = TweenService:Create(TabStroke, Library.TweenInfo, {
+                local StrokeTween = Motion.create(TabStroke, Library.TweenInfo, {
                     Color = Active and Library.Scheme.AccentColor or Library.Scheme.OutlineColor,
                 })
 
@@ -14651,16 +15000,16 @@ function Library:CreateWindow(WindowInfo)
 
                 StrokeTween:Play()
             else
-                TweenService:Create(TabButton, Library.TweenInfo, {
+                Motion.create(TabButton, Library.TweenInfo, {
                     BackgroundTransparency = Active and 0 or 1,
                 }):Play()
             end
             if TabIndicator then
-                TweenService:Create(TabIndicator, Library.TweenInfo, {
+                Motion.create(TabIndicator, Library.TweenInfo, {
                     BackgroundTransparency = Active and 0 or 1,
                 }):Play()
             end
-            TweenService:Create(TabLabel, Library.TweenInfo, {
+            Motion.create(TabLabel, Library.TweenInfo, {
                 TextTransparency = Active and 0 or 0.5,
             }):Play()
             if TabIcon then
@@ -15096,14 +15445,14 @@ function Library:CreateWindow(WindowInfo)
 
             Box.Focused:Connect(function()
                 Library.Registry[BoxStroke].Color = "AccentColor"
-                TweenService:Create(BoxStroke, Library.TweenInfo, {
+                Motion.create(BoxStroke, Library.TweenInfo, {
                     Color = Library.Scheme.AccentColor,
                 }):Play()
             end)
 
             Box.FocusLost:Connect(function()
                 Library.Registry[BoxStroke].Color = "OutlineColor"
-                TweenService:Create(BoxStroke, Library.TweenInfo, {
+                Motion.create(BoxStroke, Library.TweenInfo, {
                     Color = Library.Scheme.OutlineColor,
                 }):Play()
             end)
@@ -15131,13 +15480,13 @@ function Library:CreateWindow(WindowInfo)
             )
 
             Button.MouseEnter:Connect(function()
-                TweenService:Create(Button, Library.TweenInfo, {
+                Motion.create(Button, Library.TweenInfo, {
                     TextTransparency = 0,
                 }):Play()
             end)
 
             Button.MouseLeave:Connect(function()
-                TweenService:Create(Button, Library.TweenInfo, {
+                Motion.create(Button, Library.TweenInfo, {
                     TextTransparency = 0.4,
                 }):Play()
             end)
@@ -15188,7 +15537,7 @@ function Library:CreateWindow(WindowInfo)
                 return
             end
 
-            TweenService:Create(TabLabel, Library.TweenInfo, {
+            Motion.create(TabLabel, Library.TweenInfo, {
                 TextTransparency = Hovering and 0.25 or 0.5,
             }):Play()
             if TabIcon then
@@ -15205,17 +15554,17 @@ function Library:CreateWindow(WindowInfo)
                 Library.ActiveTab:Hide()
             end
 
-            TweenService:Create(TabButton, Library.TweenInfo, {
+            Motion.create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = 0,
             }):Play()
 
             if TabIndicator then
-                TweenService:Create(TabIndicator, Library.TweenInfo, {
+                Motion.create(TabIndicator, Library.TweenInfo, {
                     BackgroundTransparency = 0,
                 }):Play()
             end
 
-            TweenService:Create(TabLabel, Library.TweenInfo, {
+            Motion.create(TabLabel, Library.TweenInfo, {
                 TextTransparency = 0,
             }):Play()
 
@@ -15239,17 +15588,17 @@ function Library:CreateWindow(WindowInfo)
         end
 
         function Tab:Hide()
-            TweenService:Create(TabButton, Library.TweenInfo, {
+            Motion.create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = 1,
             }):Play()
 
             if TabIndicator then
-                TweenService:Create(TabIndicator, Library.TweenInfo, {
+                Motion.create(TabIndicator, Library.TweenInfo, {
                     BackgroundTransparency = 1,
                 }):Play()
             end
 
-            TweenService:Create(TabLabel, Library.TweenInfo, {
+            Motion.create(TabLabel, Library.TweenInfo, {
                 TextTransparency = 0.5,
             }):Play()
 
@@ -15455,7 +15804,7 @@ function Library:CreateWindow(WindowInfo)
                 return
             end
 
-            TweenService:Create(TabLabel, Library.TweenInfo, {
+            Motion.create(TabLabel, Library.TweenInfo, {
                 TextTransparency = Hovering and 0.25 or 0.5,
             }):Play()
             if TabIcon then
@@ -15472,17 +15821,17 @@ function Library:CreateWindow(WindowInfo)
                 Library.ActiveTab:Hide()
             end
 
-            TweenService:Create(TabButton, Library.TweenInfo, {
+            Motion.create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = 0,
             }):Play()
 
             if TabIndicator then
-                TweenService:Create(TabIndicator, Library.TweenInfo, {
+                Motion.create(TabIndicator, Library.TweenInfo, {
                     BackgroundTransparency = 0,
                 }):Play()
             end
 
-            TweenService:Create(TabLabel, Library.TweenInfo, {
+            Motion.create(TabLabel, Library.TweenInfo, {
                 TextTransparency = 0,
             }):Play()
 
@@ -15504,17 +15853,17 @@ function Library:CreateWindow(WindowInfo)
         end
 
         function Tab:Hide()
-            TweenService:Create(TabButton, Library.TweenInfo, {
+            Motion.create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = 1,
             }):Play()
 
             if TabIndicator then
-                TweenService:Create(TabIndicator, Library.TweenInfo, {
+                Motion.create(TabIndicator, Library.TweenInfo, {
                     BackgroundTransparency = 1,
                 }):Play()
             end
 
-            TweenService:Create(TabLabel, Library.TweenInfo, {
+            Motion.create(TabLabel, Library.TweenInfo, {
                 TextTransparency = 0.5,
             }):Play()
 
@@ -15633,7 +15982,7 @@ function Library:CreateWindow(WindowInfo)
             Visible = true,
             Parent = MainFrame,
         })
-        TweenService:Create(DialogOverlay, Library.TweenInfo, {
+        Motion.create(DialogOverlay, Library.TweenInfo, {
             BackgroundTransparency = 0.5,
         }):Play()
 
@@ -15668,7 +16017,7 @@ function Library:CreateWindow(WindowInfo)
             Scale = 0.95,
             Parent = DialogFrame,
         })
-        TweenService:Create(DialogScale, Library.TweenInfo, {
+        Motion.create(DialogScale, Library.TweenInfo, {
             Scale = 1
         }):Play()
         local _InnerPadding = New("UIPadding", {
@@ -15882,11 +16231,11 @@ function Library:CreateWindow(WindowInfo)
             end
             table.clear(Dialog.Elements)
 
-            local CloseTween = TweenService:Create(DialogScale, Library.TweenInfo, { Scale = 0.95 })
-            TweenService:Create(DialogOverlay, Library.TweenInfo, { BackgroundTransparency = 1 }):Play()
+            local CloseTween = Motion.create(DialogScale, Library.TweenInfo, { Scale = 0.95 })
+            Motion.create(DialogOverlay, Library.TweenInfo, { BackgroundTransparency = 1 }):Play()
             CloseTween:Play()
 
-            task.delay(Library.TweenInfo.Time, function()
+            task.delay(if Motion.enabled() then Library.TweenInfo.Time else 0, function()
                 DialogOverlay:Destroy()
             end)
             Library.Dialogues[Idx] = nil
@@ -16016,11 +16365,11 @@ function Library:CreateWindow(WindowInfo)
                 SetDisabled = function(self, Disabled)
                     IsActive = not Disabled
                     if Disabled then
-                        TweenService:Create(TextBtn, Library.TweenInfo, { BackgroundTransparency = 0.5 }):Play()
-                        TweenService:Create(BtnLabel, Library.TweenInfo, { TextTransparency = 0.5 }):Play()
+                        Motion.create(TextBtn, Library.TweenInfo, { BackgroundTransparency = 0.5 }):Play()
+                        Motion.create(BtnLabel, Library.TweenInfo, { TextTransparency = 0.5 }):Play()
                     else
-                        TweenService:Create(TextBtn, Library.TweenInfo, { BackgroundTransparency = 0 }):Play()
-                        TweenService:Create(BtnLabel, Library.TweenInfo, { TextTransparency = 0 }):Play()
+                        Motion.create(TextBtn, Library.TweenInfo, { BackgroundTransparency = 0 }):Play()
+                        Motion.create(BtnLabel, Library.TweenInfo, { TextTransparency = 0 }):Play()
                     end
                 end
             }
@@ -16028,13 +16377,13 @@ function Library:CreateWindow(WindowInfo)
 
             TextBtn.MouseEnter:Connect(function()
                 if not IsActive then return end
-                TweenService:Create(TextBtn, Library.TweenInfo, {
+                Motion.create(TextBtn, Library.TweenInfo, {
                     BackgroundColor3 = Library.Scheme[BtnColor],
                 }):Play()
             end)
             TextBtn.MouseLeave:Connect(function()
                 if not IsActive then return end
-                TweenService:Create(TextBtn, Library.TweenInfo, {
+                Motion.create(TextBtn, Library.TweenInfo, {
                     BackgroundColor3 = Library.Scheme[BtnColor]
                 }):Play()
             end)
@@ -16050,14 +16399,12 @@ function Library:CreateWindow(WindowInfo)
             end)
 
             if WaitTime > 0 then
-                TweenService:Create(ProgressBar, TweenInfo.new(WaitTime, Enum.EasingStyle.Linear), {
-                    Size = UDim2.new(1, 0, 0, 2)
-                }):Play()
+                Motion.timer(ProgressBar, WaitTime, false)
 
                 task.delay(WaitTime, function()
                     ButtonWrap:SetDisabled(false)
                     if ProgressBar then
-                        TweenService:Create(ProgressBar, Library.TweenInfo, {
+                        Motion.create(ProgressBar, Library.TweenInfo, {
                             BackgroundTransparency = 1
                         }):Play()
                     end
@@ -16082,7 +16429,7 @@ function Library:CreateWindow(WindowInfo)
     end
 
     function Window:Toggle(Value: boolean?)
-        if Fading then
+        if Value ~= nil and Library.Toggled == Value and MainFrame.Visible == Value then
             return
         end
 
@@ -16102,39 +16449,42 @@ function Library:CreateWindow(WindowInfo)
             Library.Toggled = not Library.Toggled
         end
 
-        if Library.Animations and Library.Animations.ToggleWindow == true then
-            local Toggled = Library.Toggled
-            Fading = true
-
-            local FadeGroup = New("CanvasGroup", {
-                BackgroundTransparency = 1,
-                GroupTransparency = Toggled and 1 or 0,
-                Name = "MainFade",
-                Size = UDim2.fromScale(1, 1),
-                ZIndex = MainFrame.ZIndex,
-                Parent = ScreenGui,
-            })
-
+        if Motion.enabled() and Library.Animations.ToggleWindow == true then
+            if not FadeGroup then
+                FadeGroup = New("CanvasGroup", {
+                    BackgroundTransparency = 1,
+                    GroupTransparency = if MainFrame.Visible then 0 else 1,
+                    Name = "MainFade",
+                    Size = UDim2.fromScale(1, 1),
+                    ZIndex = MainFrame.ZIndex,
+                    Parent = ScreenGui,
+                })
+                MainFrame.Parent = FadeGroup
+            end
             MainFrame.Visible = true
-            MainFrame.Parent = FadeGroup
-
-            task.spawn(function()
-                RunService.Heartbeat:Wait()
-                RunService.Heartbeat:Wait()
-
-                TweenService:Create(FadeGroup, Library.WindowAnimationInfo, { GroupTransparency = Toggled and 0 or 1 }):Play()
-                task.wait(Library.WindowAnimationInfo.Time)
-
-                Fading = false
-                if Library.Unloaded then
-                    return
+            local tween = Motion.create(FadeGroup, Library.WindowAnimationInfo, {
+                GroupTransparency = if Library.Toggled then 0 else 1,
+            })
+            tween.Completed:Once(function(state)
+                if
+                    state == Enum.PlaybackState.Completed
+                    and not Library.Unloaded
+                    and FadeGroup
+                    and FadeGroup.GroupTransparency == (if Library.Toggled then 0 else 1)
+                then
+                    MainFrame.Visible = Library.Toggled
+                    MainFrame.Parent = ScreenGui
+                    FadeGroup:Destroy()
+                    FadeGroup = nil
                 end
-
-                MainFrame.Visible = Library.Toggled
+            end)
+            tween:Play()
+        else
+            if FadeGroup then
                 MainFrame.Parent = ScreenGui
                 FadeGroup:Destroy()
-            end)
-        else
+                FadeGroup = nil
+            end
             MainFrame.Visible = Library.Toggled
         end
 
@@ -16184,7 +16534,7 @@ function Library:CreateWindow(WindowInfo)
             Parent = DividerLine,
         })
         SidebarGrabber.MouseEnter:Connect(function()
-            TweenService:Create(DividerLine, Library.TweenInfo, {
+            Motion.create(DividerLine, Library.TweenInfo, {
                 BackgroundColor3 = Library:GetLighterColor(Library.Scheme.OutlineColor),
             }):Play()
         end)
@@ -16192,7 +16542,7 @@ function Library:CreateWindow(WindowInfo)
             if Dragging then
                 return
             end
-            TweenService:Create(DividerLine, Library.TweenInfo, {
+            Motion.create(DividerLine, Library.TweenInfo, {
                 BackgroundColor3 = Library.Scheme.OutlineColor,
             }):Play()
         end)
@@ -16214,7 +16564,7 @@ function Library:CreateWindow(WindowInfo)
                 end
 
                 Library.CantDragForced = false
-                TweenService:Create(DividerLine, Library.TweenInfo, {
+                Motion.create(DividerLine, Library.TweenInfo, {
                     BackgroundColor3 = Library.Scheme.OutlineColor,
                 }):Play()
 
@@ -16549,15 +16899,22 @@ function Library:CreateLoading(LoadingInfo)
         Parent = IconHolder,
     })
 
-    local RotationTween
-    if LoadingInfo.LoadingIconTweenTime > 0 then
-        RotationTween = TweenService:Create(
-            LoadingIcon,
-            TweenInfo.new(LoadingInfo.LoadingIconTweenTime, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
-            { Rotation = 360 }
-        )
-        RotationTween:Play()
+    local spinConnection
+    local function spin(seconds)
+        if spinConnection then
+            spinConnection:Disconnect()
+            spinConnection = nil
+        end
+        LoadingIcon.Rotation = 0
+        if seconds > 0 then
+            spinConnection = RunService.RenderStepped:Connect(function(dt)
+                if Motion.enabled() and LoadingIcon.Visible and LoadingIcon.Parent then
+                    LoadingIcon.Rotation = (LoadingIcon.Rotation + dt * 360 / seconds) % 360
+                end
+            end)
+        end
     end
+    spin(LoadingInfo.LoadingIconTweenTime)
 
     local MessageLabel = New("TextLabel", {
         BackgroundTransparency = 1,
@@ -16750,12 +17107,23 @@ function Library:CreateLoading(LoadingInfo)
             SidebarDivider.Visible = true
         end
 
-        TweenService:Create(MainFrame, Library.TweenInfo, { Size = UDim2.fromOffset(FinalWidth, FinalHeight) }):Play()
-        TweenService:Create(SideBar, Library.TweenInfo, { Position = UDim2.fromOffset(Loading.ContentWidth, 0), Size = UDim2.new(0, ShowSidebar and Loading.SidebarWidth or 0, 1, 0) }):Play()
-        TweenService:Create(Container, Library.TweenInfo, { Size = UDim2.new(0, ShowSidebar and Loading.ContentWidth or Loading.WindowWidth, 1, 0) }):Play()
+        Motion.create(MainFrame, Library.TweenInfo, { Size = UDim2.fromOffset(FinalWidth, FinalHeight) }):Play()
+        Motion.create(
+            SideBar,
+            Library.TweenInfo,
+            {
+                Position = UDim2.fromOffset(Loading.ContentWidth, 0),
+                Size = UDim2.new(0, ShowSidebar and Loading.SidebarWidth or 0, 1, 0),
+            }
+        ):Play()
+        Motion.create(
+            Container,
+            Library.TweenInfo,
+            { Size = UDim2.new(0, ShowSidebar and Loading.ContentWidth or Loading.WindowWidth, 1, 0) }
+        ):Play()
 
         if not ShowSidebar then
-            task.delay(Library.TweenInfo.Time, function()
+            task.delay(if Motion.enabled() then Library.TweenInfo.Time else 0, function()
                 if not Loading.ShowSidebar then
                     SideBar.Visible = false
                     SidebarDivider.Visible = false
@@ -16810,21 +17178,7 @@ function Library:CreateLoading(LoadingInfo)
     function Loading:SetLoadingIconTweenTime(TweenTime)
         LoadingInfo.LoadingIconTweenTime = TweenTime
 
-        if RotationTween then
-            StopTween(RotationTween, true)
-            RotationTween = nil
-        end
-
-        if TweenTime > 0 then
-            RotationTween = TweenService:Create(
-                LoadingIcon,
-                TweenInfo.new(TweenTime, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
-                { Rotation = 360 }
-            )
-            RotationTween:Play()
-        else
-            LoadingIcon.Rotation = 0
-        end
+        spin(TweenTime)
     end
 
     function Loading:SetLoadingIconColor(Color)
@@ -16835,7 +17189,7 @@ function Library:CreateLoading(LoadingInfo)
         Loading.CurrentStep = math.clamp(Step, 0, Loading.TotalSteps)
 
         local Progress = Loading.CurrentStep / Loading.TotalSteps
-        TweenService:Create(SliderFill, Library.TweenInfo, { Size = UDim2.fromScale(Progress, 1) }):Play()
+        Motion.create(SliderFill, Library.TweenInfo, { Size = UDim2.fromScale(Progress, 1) }):Play()
 
         ProgressLabel.Text = string.format("%d/%d", Loading.CurrentStep, Loading.TotalSteps)
     end
@@ -16987,12 +17341,12 @@ function Library:CreateLoading(LoadingInfo)
 
 
             TextBtn.MouseEnter:Connect(function()
-                TweenService:Create(TextBtn, Library.TweenInfo, {
+                Motion.create(TextBtn, Library.TweenInfo, {
                     BackgroundColor3 = Variant == "Primary" and Library.Scheme.FontColor or Library.Scheme.HoverColor
                 }):Play()
             end)
             TextBtn.MouseLeave:Connect(function()
-                TweenService:Create(TextBtn, Library.TweenInfo, {
+                Motion.create(TextBtn, Library.TweenInfo, {
                     BackgroundColor3 = Library.Scheme[BtnColor],
                 }):Play()
             end)
@@ -17009,9 +17363,8 @@ function Library:CreateLoading(LoadingInfo)
 
     --// Destroy/Continue \\--
     function Loading:Destroy()
-        if RotationTween then
-            StopTween(RotationTween, true)
-            RotationTween = nil
+        if spinConnection then
+            spinConnection:Disconnect()
         end
 
         ScreenGui:Destroy()
@@ -17069,6 +17422,19 @@ Library:GiveSignal(Teams.ChildRemoved:Connect(OnTeamChange))
 
 function Library:Unload()
     Library.Unloaded = true
+    for timer in Motion.timers do
+        timer:Disconnect()
+    end
+    table.clear(Motion.timers)
+    for view in table.clone(Motion.views) do
+        view:Destroy()
+    end
+    for _, slots in owners do
+        for _, active in table.clone(slots) do
+            StopTween(active)
+        end
+    end
+    table.clear(owners)
 
     --// Disconnect connections
     for Index = #Library.Signals, 1, -1 do
