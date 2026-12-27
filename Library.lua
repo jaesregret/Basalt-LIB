@@ -3774,10 +3774,13 @@ function Library:AddDraggableMenu(Name: string)
         Size = UDim2.new(1, 0, 1, -35),
         Parent = Holder,
     })
-    New("UIListLayout", {
-        Padding = UDim.new(0, 7),
-        Parent = Container,
-    })
+New("UIListLayout", {
+    Padding = UDim.new(0, 7),
+    FillDirection = Enum.FillDirection.Vertical,
+    HorizontalAlignment = Enum.HorizontalAlignment.Left,
+    SortOrder = Enum.SortOrder.LayoutOrder,
+    Parent = Container,
+})
     New("UIPadding", {
         PaddingBottom = UDim.new(0, 7),
         PaddingLeft = UDim.new(0, 7),
