@@ -59,6 +59,10 @@ local ThemeManager = {
     BuiltInThemes = {
         ["Default"] = {
             1,
+            { FontColor = "F0F0F0", MainColor = "141414", AccentColor = "D4D4D4", BackgroundColor = "0A0A0A", OutlineColor = "262626", FontFace = "BuilderSans", BackgroundImage = "" },
+        },
+        ["Obsidian"] = {
+            90,
             { FontColor = "ffffff", MainColor = "191919", AccentColor = "7d55ff", BackgroundColor = "0f0f0f", OutlineColor = "282828", BackgroundImage = "" },
         },
         ["BBot"] = {
@@ -428,7 +432,7 @@ function ThemeManager:SetDefaultTheme(Theme: any)
     local Library = ThemeManager.Library
     local DefaultThemeData = ThemeManager.BuiltInThemes["Default"][2]
 
-    local LibraryScheme = {}
+    local LibraryScheme = table.clone(Library.Scheme)
     local FinalTheme = {}
 
     for _, SchemeIndex in SchemeIndexes do
@@ -463,8 +467,8 @@ function ThemeManager:SetDefaultTheme(Theme: any)
         FinalTheme.FontFace = FontFace
     
     else
-        LibraryScheme.Font = Font.fromEnum(Enum.Font.Code)
-        FinalTheme.FontFace = "Code"
+        LibraryScheme.Font = Font.fromEnum(Enum.Font.BuilderSans)
+        FinalTheme.FontFace = "BuilderSans"
     end
 
     --// Default Scheme Colors
@@ -818,7 +822,7 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
 
     Themesbox:AddDropdown("FontFace", {
         Text = "Font Face",
-        Default = "Code",
+        Default = "BuilderSans",
         
         Values = { "BuilderSans", "Code", "Fantasy", "Gotham", "Jura", "Roboto", "RobotoMono", "SourceSans" },
         AllowNull = false,

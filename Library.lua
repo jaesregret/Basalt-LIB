@@ -160,7 +160,39 @@ do
     end
 end
 
+local Style = {
+    Grid = 4,
+    Radius = 3,
+    Stroke = 1,
+    Small = 14,
+    Body = Enum.Font.BuilderSans,
+    Fast = 0.12,
+    Normal = 0.15,
+    Slow = 0.18,
+    Palette = {
+        BackgroundColor = Color3.fromHex("0A0A0A"),
+        SidebarColor = Color3.fromHex("0E0E0E"),
+        MainColor = Color3.fromHex("141414"),
+        HoverColor = Color3.fromHex("1C1C1C"),
+        SelectedColor = Color3.fromHex("242424"),
+        OutlineColor = Color3.fromHex("262626"),
+        AccentColor = Color3.fromHex("D4D4D4"),
+        FontColor = Color3.fromHex("F0F0F0"),
+        SecondaryColor = Color3.fromHex("929292"),
+        DisabledColor = Color3.fromHex("525252"),
+        OnAccentColor = Color3.fromHex("0A0A0A"),
+        Mono = Font.fromEnum(Enum.Font.RobotoMono),
+        Font = Font.fromEnum(Enum.Font.BuilderSans),
+        BackgroundImage = "",
+    },
+}
+Style.Palette.DarkColor = Style.Palette.BackgroundColor
+Style.Palette.WhiteColor = Style.Palette.FontColor
+Style.Palette.RedColor = Style.Palette.AccentColor
+Style.Palette.DestructiveColor = Style.Palette.SelectedColor
+
 local Library = {
+    Style = Style,
     LocalPlayer = LocalPlayer,
     IsRobloxFocused = true,
 
@@ -200,7 +232,7 @@ local Library = {
     --// Notifications \\--
     Notifications = {},
     NotifySide = "Right",
-    NotifyTweenInfo = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    NotifyTweenInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 
     --// Dialogues \\--
     Dialogues = {},
@@ -217,19 +249,19 @@ local Library = {
     SpecificCorners = {},
 
     --// Animations \\--
-    TweenInfo = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    TweenInfo = TweenInfo.new(Style.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 
-    TabTransitionInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    TabTransitionInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     TabSwipeOffset = 26,
     TabSwipeFrom = "bottom",
 
-    WindowAnimationInfo = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    DropdownTransitionInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    KeyPickerTransitionInfo = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    ColorPickerTransitionInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    WindowAnimationInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    DropdownTransitionInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    KeyPickerTransitionInfo = TweenInfo.new(Style.Normal, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    ColorPickerTransitionInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 
-    GroupboxTweenInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    RotatingChevronTweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    GroupboxTweenInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    RotatingChevronTweenInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 
     Animations = {
         ToggleWindow = false,
@@ -273,25 +305,11 @@ local Library = {
     OriginalMinSize = Vector2.new(480, 360),
     MinSize = Vector2.new(480, 360),
     DPIScale = 1,
-    CornerRadius = 4,
+    CornerRadius = Style.Radius,
 
     --// Scheme \\--
     IsLightTheme = false,
-    Scheme = {
-        BackgroundColor = Color3.fromRGB(15, 15, 15),
-        MainColor = Color3.fromRGB(25, 25, 25),
-        AccentColor = Color3.fromRGB(125, 85, 255),
-        OutlineColor = Color3.fromRGB(40, 40, 40),
-        FontColor = Color3.new(1, 1, 1),
-        Font = Font.fromEnum(Enum.Font.Code),
-
-        RedColor = Color3.fromRGB(255, 50, 50),
-        DestructiveColor = Color3.fromRGB(220, 38, 38),
-        DarkColor = Color3.new(0, 0, 0),
-        WhiteColor = Color3.new(1, 1, 1),
-
-        BackgroundImage = ""
-    },
+    Scheme = table.clone(Style.Palette),
 
     --// Registry \\--
     Registry = {},
@@ -395,11 +413,11 @@ local Templates = {
         SearchbarSize = UDim2.fromScale(1, 1),
         GlobalSearch = false,
 
-        CornerRadius = 4,
+        CornerRadius = Style.Radius,
         NotifySide = "Right",
         ShowCustomCursor = true,
 
-        Font = Enum.Font.Code,
+        Font = Style.Body,
         ToggleKeybind = Enum.KeyCode.RightControl,
 
         ShowMobileButtons = true,
@@ -434,7 +452,7 @@ local Templates = {
             ColorPicker = false,
         },
 
-        TabTransitionTime = 0.22,
+        TabTransitionTime = Style.Slow,
         TabSwipeOffset = 26,
         TabSwipeFrom = "bottom",
         TabButtonsStyle = {
@@ -1597,6 +1615,22 @@ function Library:RemoveFromRegistry(Instance)
 end
 
 function Library:UpdateColorsUsingRegistry()
+    local scheme = Library.Scheme
+    local base = Style.Palette
+    local neutral = scheme.BackgroundColor == base.BackgroundColor and scheme.MainColor == base.MainColor
+        and scheme.FontColor == base.FontColor and scheme.AccentColor == base.AccentColor
+    local function tone(key, from, to, weight)
+        scheme[key] = if neutral then base[key] else from:Lerp(to, weight)
+    end
+    tone("SidebarColor", scheme.BackgroundColor, scheme.MainColor, 0.4)
+    tone("HoverColor", scheme.MainColor, scheme.FontColor, 0.04)
+    tone("SelectedColor", scheme.MainColor, scheme.FontColor, 0.08)
+    tone("SecondaryColor", scheme.MainColor, scheme.FontColor, 0.72)
+    tone("DisabledColor", scheme.MainColor, scheme.FontColor, 0.3)
+    scheme.Mono = base.Mono
+    local accent = scheme.AccentColor
+    scheme.OnAccentColor = if accent.R * 0.299 + accent.G * 0.587 + accent.B * 0.114 > 0.5
+        then base.DarkColor else base.WhiteColor
     for Instance, Properties in Library.Registry do
         for Property, Index in Properties do
             local SchemeValue = GetSchemeValue(Index)
@@ -2220,6 +2254,7 @@ function Library:GetBetterColor(Color: Color3, Add: number): Color3
 end
 
 function Library:GetLighterColor(Color: Color3): Color3
+    if Color == Library.Scheme.MainColor then return Library.Scheme.HoverColor end
     local H, S, V = Color:ToHSV()
     return Color3.fromHSV(H, math.max(0, S - 0.1), math.min(1, V + 0.1))
 end
@@ -2772,7 +2807,7 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
     end
 
     if Showing then
-        local TweenInfo = Library.TabTransitionInfo or TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        local TweenInfo = Library.TabTransitionInfo or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         local Offset = Library.TabSwipeOffset or 26
         local SwipeFrom = string.lower(Library.TabSwipeFrom or "bottom")
         local StartPosition
@@ -3926,7 +3961,7 @@ function Library:AddContextMenu(
                 return false
             end
 
-            return true, Library[string.format("%sTransitionInfo", AnimationType)] or TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            return true, Library[string.format("%sTransitionInfo", AnimationType)] or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         end
     }
 
@@ -5175,7 +5210,7 @@ do
                 PickerHoverTween = nil
                 KeyTransitioning = true
 
-                local WipeInfo = Library.KeyPickerTransitionInfo or TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                local WipeInfo = Library.KeyPickerTransitionInfo or TweenInfo.new(Style.Normal, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                 local WipeOut = TweenService:Create(Picker, WipeInfo, { TextTransparency = 1 })
                 WipeTween = WipeOut
 
@@ -11846,7 +11881,7 @@ function Library:CreateWindow(WindowInfo)
 
     Library.Animations = WindowInfo.Animations
     Library.TabTransitionInfo = TweenInfo.new(
-        math.max(0, WindowInfo.TabTransitionTime or 0.22),
+        math.max(0, WindowInfo.TabTransitionTime or Style.Slow),
         Enum.EasingStyle.Quad,
         Enum.EasingDirection.Out
     )
@@ -12727,7 +12762,7 @@ function Library:CreateWindow(WindowInfo)
 
         if typeof(TabTransitionTime) == "number" then
             local TweenInfo = TweenInfo.new(
-                math.max(0, TabTransitionTime or 0.22),
+                math.max(0, TabTransitionTime or Style.Slow),
                 Enum.EasingStyle.Quad,
                 Enum.EasingDirection.Out
             )
@@ -14008,7 +14043,7 @@ function Library:CreateWindow(WindowInfo)
                 GroupboxLine.Visible = not Groupbox.Collapsed
 
                 if CanAnimate and Library.Animations and Library.Animations.Groupbox and GroupboxHolder.Size ~= TargetSize then
-                    local TweenInfo = Library.GroupboxTweenInfo or TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                    local TweenInfo = Library.GroupboxTweenInfo or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                     local Tween = TweenService:Create(GroupboxHolder, TweenInfo, { Size = TargetSize })
                     ResizeTween = Tween
 
@@ -14057,7 +14092,7 @@ function Library:CreateWindow(WindowInfo)
 
                 GroupboxContainer.Visible = not Collapsed
                 if Library.Animations and Library.Animations.Groupbox then
-                    local TweenInfo = Library.GroupboxTweenInfo or TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+                    local TweenInfo = Library.GroupboxTweenInfo or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                     local Tween = TweenService:Create(GroupboxCollapseArrow, TweenInfo, { Rotation = TargetRotation })
                     CollapseArrowTween = Tween
 
