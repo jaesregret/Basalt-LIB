@@ -4,3 +4,5 @@
 2. Alternar abas normais, de chave, customizadas e internas. Compactar a lateral, recolher caixas, testar CornerMarks = false e aviso.
 
 3. Testar toggle e checkbox ligados, desligados e desativados, botão duplo, confirmação, hover, label longo e divisores com e sem texto.
+
+4. Arrastar slider até os limites e editar 1e9. Conferir foco, busca vazia, reciclagem na rolagem, seleção múltipla, HSV, RGB, atalhos e toque.

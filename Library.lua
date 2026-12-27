@@ -376,10 +376,7 @@ local Templates = {
     TextBox = {
         BorderSizePixel = 0,
         FontFace = "Font",
-        PlaceholderColor3 = function()
-            local H, S, V = Library.Scheme.FontColor:ToHSV()
-            return Color3.fromHSV(H, S, V / 2)
-        end,
+        PlaceholderColor3 = "SecondaryColor",
         Text = "",
         TextColor3 = "FontColor",
     },
@@ -1813,6 +1810,13 @@ end
 local IconTextProperties = { ImageColor3 = "TextColor3", ImageTransparency = "TextTransparency" }
 local IconSharedProperties = { "Name", "AnchorPoint", "Position", "Size", "SizeConstraint", "LayoutOrder", "ZIndex", "Visible", "Rotation", "ImageColor3", "ImageTransparency" }
 
+local function SetControlInk(label, disabled)
+    local key = disabled and "DisabledColor" or "FontColor"
+    label.TextColor3 = Library.Scheme[key]
+    Library.Registry[label].TextColor3 = key
+    label.TextTransparency = 0
+end
+
 local function IconProperties(ClassName: string, Properties: { [string]: any }): { [string]: any }
     if ClassName ~= "TextLabel" and ClassName ~= "TextButton" then
         return Properties
@@ -2760,7 +2764,8 @@ function Library:AddOutline(Frame: GuiObject)
     })
     local ShadowStroke = New("UIStroke", {
         Color = "DarkColor",
-        Thickness = 1.5,
+        Thickness = Style.Stroke,
+        Transparency = 1,
         ZIndex = 1,
         Parent = Frame,
     })
@@ -4637,6 +4642,7 @@ do
         end
 
         local Picker = New("TextButton", {
+            FontFace = "Mono",
             BackgroundColor3 = "MainColor",
             Size = UDim2.fromOffset(21, 21),
             Text = (IsForButton and SlideOverflow) and "" or KeyPicker.Value,
@@ -4649,6 +4655,7 @@ do
             Picker.ClipsDescendants = true
 
             SlidingLabel = New("TextLabel", {
+                FontFace = "Mono",
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 1, 0),
                 Position = UDim2.new(0, 0, 0, 0),
@@ -6160,6 +6167,7 @@ do
         })
 
         local HueBox = New("TextBox", {
+            FontFace = "Mono",
             BackgroundColor3 = "MainColor",
             ClearTextOnFocus = false,
             Size = UDim2.fromScale(1, 1),
@@ -6182,6 +6190,7 @@ do
         )
 
         local RgbBox = New("TextBox", {
+            FontFace = "Mono",
             BackgroundColor3 = "MainColor",
             ClearTextOnFocus = false,
             Size = UDim2.fromScale(1, 1),
@@ -8373,6 +8382,7 @@ do
         })
 
         local Box = New("TextBox", {
+            FontFace = "Mono",
             AnchorPoint = Vector2.new(0, 1),
             BackgroundColor3 = "MainColor",
             ClearTextOnFocus = not Input.Disabled and Input.ClearTextOnFocus,
@@ -8412,8 +8422,8 @@ do
                 return
             end
 
-            Label.TextTransparency = Input.Disabled and 0.8 or 0
-            Box.TextTransparency = Input.Disabled and 0.8 or 0
+            SetControlInk(Label, Input.Disabled)
+            SetControlInk(Box, Input.Disabled)
             BoxStroke.Transparency = Input.Disabled and 0.5 or 0
 
             Box.BackgroundColor3 = Input.Disabled and Library.Scheme.BackgroundColor or Library.Scheme.MainColor
@@ -8633,7 +8643,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, Info.Compact and 15 or 33),
+            Size = UDim2.new(1, 0, 0, Info.Compact and Style.Grid * 5 or Style.Grid * 10),
             Visible = Slider.Visible,
             Parent = Container,
         })
@@ -8655,7 +8665,7 @@ do
             AnchorPoint = Vector2.new(0, 1),
             BackgroundColor3 = "MainColor",
             Position = UDim2.fromScale(0, 1),
-            Size = UDim2.new(1, 0, 0, 15),
+            Size = UDim2.new(1, 0, 0, Style.Grid * 5),
             Text = "",
             Parent = Holder,
         })
@@ -8666,6 +8676,7 @@ do
         })
 
         local DisplayLabel = New("TextLabel", {
+            FontFace = "Mono",
             BackgroundTransparency = 1,
             Size = UDim2.fromScale(1, 1),
             Text = "",
@@ -8683,6 +8694,7 @@ do
         local InputTextBox
         if Info.AllowRightClickInput then
             InputTextBox = New("TextBox", {
+                FontFace = "Mono",
                 BackgroundTransparency = 1,
                 Size = UDim2.fromScale(1, 1),
                 Text = "",
@@ -8702,7 +8714,9 @@ do
 
         local Fill = New("Frame", {
             BackgroundColor3 = "AccentColor",
-            Size = UDim2.fromScale(0.5, 1),
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.fromScale(0, 1),
+            Size = UDim2.new(0.5, 0, 0, Style.Stroke * 2),
             ZIndex = Bar.ZIndex + 1,
             Parent = Bar,
         })
@@ -8729,12 +8743,12 @@ do
             end
 
             if SliderLabel then
-                SliderLabel.TextTransparency = Slider.Disabled and 0.8 or 0
+                SetControlInk(SliderLabel, Slider.Disabled)
             end
-            DisplayLabel.TextTransparency = Slider.Disabled and 0.8 or 0
+            SetControlInk(DisplayLabel, Slider.Disabled)
 
             if Info.AllowRightClickInput then
-                InputTextBox.TextTransparency = Slider.Disabled and 0.8 or 0
+                SetControlInk(InputTextBox, Slider.Disabled)
             end
 
             Fill.BackgroundColor3 = Slider.Disabled and Library.Scheme.OutlineColor or Library.Scheme.AccentColor
@@ -8773,7 +8787,7 @@ do
             end
 
             local X = (Slider.Value - Slider.Min) / (Slider.Max - Slider.Min)
-            Fill.Size = UDim2.fromScale(X, 1)
+            Fill.Size = UDim2.new(X, 0, 0, Style.Stroke * 2)
         end
 
         function Slider:OnChanged(Func)
@@ -9123,6 +9137,7 @@ do
         })
 
         local DisplayButton = New("TextButton", {
+            FontFace = "Mono",
             Active = not Dropdown.Disabled,
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 21),
@@ -9305,8 +9320,8 @@ do
                 return
             end
 
-            Label.TextTransparency = Dropdown.Disabled and 0.8 or 0
-            DisplayButton.TextTransparency = Dropdown.Disabled and 0.8 or 0
+            SetControlInk(Label, Dropdown.Disabled)
+            SetControlInk(DisplayButton, Dropdown.Disabled)
             SetIconProperties(DisplayImage, { ImageTransparency = Dropdown.Disabled and 0.8 or 0 })
             SetIconProperties(ArrowImage, { ImageTransparency = Dropdown.Disabled and 0.8 or MenuTable.Active and 0 or 0.5 })
         end
@@ -9356,7 +9371,7 @@ do
                 Str = PlainStr:sub(1, utf8.offset(PlainStr, 23) - 1) .. "..."
             end
 
-            DisplayButton.Text = (Str == "" and "---" or Str)
+            DisplayButton.Text = if Str == "" then "—" else Str
 
             DisplayImage = Library:ApplyIcon(DisplayImage, ValueImage)
             SetIconProperties(DisplayImage, { ImageTransparency = if ValueImage then 0 else 1 })
@@ -9688,7 +9703,7 @@ do
             }
 
             local Container = New("Frame", {
-                BackgroundColor3 = "MainColor",
+                BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, ItemHeight),
                 Visible = false,
@@ -9762,7 +9777,9 @@ do
                 if Entry.IsDivider then
                     Row.Selected = false
                     Container.BackgroundTransparency = 1
-                    Button.TextTransparency = 0.5
+                    Button.TextTransparency = 0
+                    Button.TextColor3 = Library.Scheme.SecondaryColor
+                    Library.Registry[Button].TextColor3 = "SecondaryColor"
                     return
                 end
 
@@ -9776,7 +9793,10 @@ do
                 Row.Selected = Selected and true or false
 
                 Container.BackgroundTransparency = Selected and 0 or 1
-                Button.TextTransparency = Entry.IsDisabled and 0.8 or Selected and 0 or 0.5
+                local ink = Entry.IsDisabled and "DisabledColor" or Selected and "FontColor" or "SecondaryColor"
+                Button.TextColor3 = Library.Scheme[ink]
+                Library.Registry[Button].TextColor3 = ink
+                Button.TextTransparency = 0
 
                 if Entry.ValueImage then
                     SetIconProperties(Row.Image, { ImageTransparency = Entry.IsDisabled and 0.8 or Selected and 0 or 0.5 })
@@ -9828,10 +9848,10 @@ do
                 end
 
                 TweenService:Create(Container, Library.TweenInfo, {
-                    BackgroundTransparency = 0.85,
+                    BackgroundTransparency = 0.5,
                 }):Play()
                 TweenService:Create(Button, Library.TweenInfo, {
-                    TextTransparency = 0.25,
+                    TextColor3 = Library.Scheme.FontColor,
                 }):Play()
 
                 TweenIcon(Row.Image, { ImageTransparency = 0.25 })
@@ -9851,7 +9871,7 @@ do
                     BackgroundTransparency = 1,
                 }):Play()
                 TweenService:Create(Button, Library.TweenInfo, {
-                    TextTransparency = 0.5,
+                    TextColor3 = Library.Scheme.SecondaryColor,
                 }):Play()
 
                 TweenIcon(Row.Image, { ImageTransparency = 0.5 })
