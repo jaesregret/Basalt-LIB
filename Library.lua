@@ -166,6 +166,10 @@ end
 
 local Style = {
     Grid = 4,
+    Samples = 32,
+    Readout = 24,
+    Tick = 12,
+    Travel = 8,
     Radius = 3,
     Stroke = 1,
     Small = 14,
@@ -260,7 +264,7 @@ local Library = {
     TweenInfo = TweenInfo.new(Style.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 
     TabTransitionInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    TabSwipeOffset = 26,
+    TabSwipeOffset = Style.Travel,
     TabSwipeFrom = "bottom",
 
     WindowAnimationInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -273,9 +277,9 @@ local Library = {
 
     Animations = {
         ToggleWindow = false,
-        TabSwitch = false,
+        TabSwitch = true,
         Groupbox = false,
-        Dropdown = false,
+        Dropdown = true,
         KeyPicker = false,
         ColorPicker = false,
     },
@@ -455,15 +459,15 @@ local Templates = {
         --// Animations \\--
         Animations = {
             ToggleWindow = false,
-            TabSwitch = false,
+            TabSwitch = true,
             Groupbox = false,
-            Dropdown = false,
+            Dropdown = true,
             KeyPicker = false,
             ColorPicker = false,
         },
 
         TabTransitionTime = Style.Slow,
-        TabSwipeOffset = 26,
+        TabSwipeOffset = Style.Travel,
         TabSwipeFrom = "bottom",
         TabButtonsStyle = {
             Gap = Style.Grid,
@@ -2834,7 +2838,7 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
     if Showing then
         local TweenInfo = Library.TabTransitionInfo
             or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-        local Offset = Library.TabSwipeOffset or 26
+        local Offset = Library.TabSwipeOffset or Style.Travel
         local SwipeFrom = string.lower(Library.TabSwipeFrom or "bottom")
         local StartPosition
         local StartingPositions = {
@@ -2865,7 +2869,6 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
             StartPosition = StartingPositions.Bottom
         end
 
-        TabContainer.ZIndex = BaseZIndex + 1
         TabContainer.Position = StartPosition
         TabContainer.Visible = true
 
@@ -8758,6 +8761,8 @@ do
             Library.Registry[Fill].BackgroundColor3 = Slider.Disabled and "OutlineColor" or "AccentColor"
         end
 
+        local fillTween
+        local animateJump = false
         function Slider:Display()
             if Library.Unloaded then
                 return
@@ -8790,7 +8795,17 @@ do
             end
 
             local X = (Slider.Value - Slider.Min) / (Slider.Max - Slider.Min)
-            Fill.Size = UDim2.new(X, 0, 0, Style.Stroke * 2)
+            local goal = UDim2.new(X, 0, 0, Style.Stroke * 2)
+            if fillTween then
+                StopTween(fillTween, true)
+                fillTween = nil
+            end
+            if animateJump then
+                fillTween = TweenService:Create(Fill, Library.TweenInfo, { Size = goal })
+                fillTween:Play()
+            else
+                Fill.Size = goal
+            end
         end
 
         function Slider:OnChanged(Func)
@@ -8955,6 +8970,7 @@ do
                 Library.ActiveLoading.Sidebar.Container.ScrollingEnabled = false
             end
 
+            local firstPress = true
             while IsDragInput(Input) and not Slider.Destroyed do
                 local Location = Mouse.X
                 local Scale = math.clamp((Location - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1)
@@ -8962,10 +8978,13 @@ do
                 local OldValue = Slider.Value
                 Slider.Value = Round(Slider.Min + ((Slider.Max - Slider.Min) * Scale), Slider.Rounding)
 
-                Slider:Display()
                 if Slider.Value ~= OldValue then
+                    animateJump = firstPress
+                    Slider:Display()
+                    animateJump = false
                     Slider:RunChanged()
                 end
+                firstPress = false
 
                 RunService.RenderStepped:Wait()
             end
@@ -8999,6 +9018,10 @@ do
 
         function Slider:Destroy()
             Slider.Destroyed = true
+            if fillTween then
+                StopTween(fillTween, true)
+                fillTween = nil
+            end
 
             if Slider.Connections then
                 for _, Connection in Slider.Connections do
@@ -10987,6 +11010,211 @@ do
         return Video
     end
 
+    -- Charts share the passthrough layout and lifetime. No per-chart render loop.
+    function Funcs:AddChart(Idx, Info)
+        if self.Destroyed then
+            return nil
+        end
+        Info = Info or {}
+        local bars = Info.Mode == "Bars"
+        local grid = Style.Grid
+        local canvas = New("Frame", {
+            Name = "Chart",
+            BackgroundTransparency = 1,
+            Size = UDim2.fromScale(1, 1),
+        })
+        local chart = self:AddUIPassthrough(Idx, {
+            Instance = canvas,
+            Height = Info.Height or grid * 34,
+            Visible = Info.Visible ~= false,
+        })
+        local function caption(name, right, bottom, large)
+            local y = if bottom then 1 else 0
+            return New("TextLabel", {
+                Name = name,
+                BackgroundTransparency = 1,
+                FontFace = "Mono",
+                TextSize = if large then Style.Readout else Style.Tick,
+                TextColor3 = if large then "FontColor" else "SecondaryColor",
+                Text = "",
+                RichText = false,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                TextXAlignment = if right then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left,
+                AnchorPoint = Vector2.new(0, y),
+                Position = UDim2.new(if right then 0.55 else 0, if right then 0 else grid, y, 0),
+                Size = UDim2.new(if right then 0.45 else 0.55, -grid, 0, if bottom then grid * 4 else grid * 8),
+                Parent = canvas,
+            })
+        end
+        local value = caption("Value", false, false, true)
+        local stats = caption("Range", true, false, false)
+        local first = caption("Start", false, true, false)
+        local last = caption("End", true, true, false)
+        first.Text = Info.StartLabel or ""
+        last.Text = Info.EndLabel or ""
+        local plot = New("Frame", {
+            Name = "Plot",
+            BackgroundTransparency = 1,
+            Position = UDim2.fromOffset(grid * 2, grid * 10),
+            Size = UDim2.new(1, -grid * 4, 1, -grid * 16),
+            Parent = canvas,
+        })
+        local capacity = math.clamp(math.floor(Info.Capacity or Style.Samples), 2, 64)
+        local line, dot
+        local columns = {}
+        local points = table.create(capacity)
+        local samples: { number } = table.create(capacity, 0)
+        local count, head = 0, 0
+        local format = "%." .. math.clamp(math.floor(Info.Decimals or 0), 0, 3) .. "f"
+        for row = 0, 3 do
+            New("Frame", {
+                BackgroundColor3 = "OutlineColor",
+                BackgroundTransparency = if row == 3 then 0 else 0.45,
+                Position = UDim2.fromScale(0, row / 3),
+                Size = UDim2.new(1, 0, 0, Style.Stroke),
+                Parent = plot,
+            })
+        end
+        if bars then
+            for index = 1, capacity do
+                columns[index] = New("Frame", {
+                    AnchorPoint = Vector2.new(0.5, 1),
+                    Position = UDim2.fromScale((index - 0.5) / capacity, 1),
+                    BackgroundColor3 = if index == capacity then "FontColor" else "AccentColor",
+                    BackgroundTransparency = if index == capacity then 0 else 0.18 + (1 - index / capacity) * 0.45,
+                    Visible = false,
+                    Parent = plot,
+                })
+            end
+        else
+            line = New("Path2D", {
+                Name = "Trace",
+                Color3 = "AccentColor",
+                Thickness = Style.Stroke * 2,
+                Visible = false,
+                ZIndex = plot.ZIndex + 1,
+                Parent = plot,
+            })
+            capacity = math.min(capacity, line:GetMaxControlPoints())
+            dot = New("Frame", {
+                BackgroundColor3 = "FontColor",
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Size = UDim2.fromOffset(grid + 2, grid + 2),
+                ZIndex = plot.ZIndex + 2,
+                Visible = false,
+                Parent = plot,
+            })
+            New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = dot })
+        end
+
+        local suffix = if Info.Unit then " " .. Info.Unit else ""
+        local step = 1 / (capacity - 1)
+        local previousSizes = table.create(capacity)
+        local visibleCount = 0
+        local function sample(i: number): number
+            return samples[(head - count + i - 1) % capacity + 1]
+        end
+        local function draw()
+            if count == 0 then
+                visibleCount = 0
+                value.Text = "—"
+                stats.Text = ""
+                if line then
+                    line.Visible = false
+                    dot.Visible = false
+                end
+                for _, column in columns do
+                    column.Visible = false
+                end
+                return
+            end
+            local low, high = samples[head], samples[head]
+            for i = 1, count do
+                local n = sample(i)
+                low = math.min(low, n)
+                high = math.max(high, n)
+            end
+            local margin = math.max((high - low) * 0.15, math.abs(high) * 0.025, 0.1)
+            local lower = Info.Min or (if bars then math.min(low, 0) else low - margin)
+            local upper = Info.Max or high + margin
+            local span = math.max(upper - lower, 0.0001)
+            value.Text = string.format(format, samples[head]) .. suffix
+            stats.Text = string.format(format, low) .. " – " .. string.format(format, high)
+            local start = capacity - count
+            if bars and visibleCount ~= count then
+                for i = 1, capacity do
+                    columns[i].Visible = i > start
+                end
+                visibleCount = count
+            end
+            for i = 1, count do
+                local n = sample(i)
+                local height: number = math.clamp((n - lower) / span, 0, 1)
+                local slot = start + i
+                if bars then
+                    local column = columns[slot]
+                    if previousSizes[slot] ~= height then
+                        previousSizes[slot] = height
+                        column.Size = UDim2.fromScale(0.68 / capacity, height)
+                    end
+                else
+                    local position = UDim2.fromScale((slot - 1) * step, 1 - height)
+                    local slope = 0
+                    if i > 1 and i < count then
+                        local a, b = n - sample(i - 1), sample(i + 1) - n
+                        if a * b > 0 then
+                            slope = math.sign(a) * math.min(math.abs(a), math.abs(b)) / span
+                        end
+                    end
+                    slope = math.clamp(slope, -3 * math.min(height, 1 - height), 3 * math.min(height, 1 - height))
+                    points[i] = Path2DControlPoint.new(
+                        position,
+                        UDim2.fromScale(-step / 3, slope / 3),
+                        UDim2.fromScale(step / 3, -slope / 3)
+                    )
+                    if i == count then
+                        dot.Position = position
+                        dot.Visible = true
+                    end
+                end
+            end
+            if line then
+                if count > 1 then
+                    line:SetControlPoints(points)
+                end
+                line.Visible = count > 1
+            end
+        end
+
+        local function append(n: number): boolean
+            if type(n) ~= "number" or not (math.abs(n) < math.huge) then
+                return false
+            end
+            head = head % capacity + 1
+            samples[head] = n
+            count = math.min(count + 1, capacity)
+            return true
+        end
+        function chart.Push(target, n)
+            if not target.Destroyed and not Library.Unloaded and append(n) then
+                draw()
+            end
+        end
+        function chart.SetValues(target, values)
+            if target.Destroyed or Library.Unloaded then
+                return
+            end
+            head, count = 0, 0
+            table.clear(points)
+            for _, n in ipairs(values) do
+                append(n)
+            end
+            draw()
+        end
+        chart:SetValues(Info.Values or {})
+        return chart
+    end
+
     function Funcs:AddUIPassthrough(Idx, Info)
         if self.Destroyed then return nil end
 
@@ -11934,7 +12162,7 @@ function Library:CreateWindow(WindowInfo)
         Enum.EasingStyle.Quad,
         Enum.EasingDirection.Out
     )
-    Library.TabSwipeOffset = math.max(1, WindowInfo.TabSwipeOffset or 26)
+    Library.TabSwipeOffset = math.max(1, WindowInfo.TabSwipeOffset or Style.Travel)
     Library.TabSwipeFrom = WindowInfo.TabSwipeFrom or "right"
 
     local IsDefaultSearchbarSize = WindowInfo.SearchbarSize == UDim2.fromScale(1, 1)
@@ -11954,6 +12182,7 @@ function Library:CreateWindow(WindowInfo)
     local Container
     local BackgroundImage
     local HasBackgroundImage = false
+    local syncBackground
     local BottomBackground
     local BottomBackgroundCorner
     local FooterLabel
@@ -12263,27 +12492,21 @@ function Library:CreateWindow(WindowInfo)
             })
         )
 
-        Library:GiveSignal(RunService.RenderStepped:Connect(function()
-            if not (BackgroundImage and MainFrame) then
-                return
+        syncBackground = function()
+            local show = HasBackgroundImage and MainFrame.Visible
+            if BackgroundImage.Visible ~= show then
+                BackgroundImage.Visible = show
             end
-
-            local ShouldShow = HasBackgroundImage and MainFrame.Visible
-            BackgroundImage.Visible = ShouldShow
-
-            if not ShouldShow then
-                return
+            if show then
+                local pos, size = MainFrame.AbsolutePosition, MainFrame.AbsoluteSize
+                BackgroundImage.Position = UDim2.fromOffset(pos.X, pos.Y)
+                BackgroundImage.Size = UDim2.fromOffset(size.X, size.Y)
             end
-
-            BackgroundImage.Position = UDim2.fromOffset(
-                MainFrame.AbsolutePosition.X,
-                MainFrame.AbsolutePosition.Y
-            )
-            BackgroundImage.Size = UDim2.fromOffset(
-                MainFrame.AbsoluteSize.X,
-                MainFrame.AbsoluteSize.Y
-            )
-        end))
+        end
+        for _, property in { "Visible", "AbsolutePosition", "AbsoluteSize" } do
+            Library:GiveSignal(MainFrame:GetPropertyChangedSignal(property):Connect(syncBackground))
+        end
+        syncBackground()
 
         if WindowInfo.Center then
             MainFrame.Position = UDim2.new(0.5, -MainFrame.Size.X.Offset / 2, 0.5, -MainFrame.Size.Y.Offset / 2)
@@ -12754,6 +12977,7 @@ function Library:CreateWindow(WindowInfo)
         end
 
         HasBackgroundImage = ValidIcon
+        syncBackground()
         WindowInfo.BackgroundImage = Image
     end
 

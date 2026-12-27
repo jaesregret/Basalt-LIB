@@ -1,3 +1,9 @@
+## Basalt 0.2.0 — local
+
+- AddChart com linha Bézier e barras, escala automática, faixa e unidades configuráveis.
+- Transição curta de abas, dropdown animado e resposta do slider ao clique.
+- Sincronização de fundo por evento. Exemplo de telemetria testado em Play no cliente.
+
 ## Basalt 0.1.0 — local
 
 - Tema padrão monocromático e oito presets adicionais. O antigo Default continua disponível como Obsidian.

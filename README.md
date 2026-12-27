@@ -2,7 +2,27 @@
 
 [Português](#português) · [English](#english) · [Example.lua](Example.lua) · [API](Library.d.luau) · [Testes](TESTAR.md)
 
+![Basalt no Roblox Studio](assets/Basalt.jpg)
+
 ## Português
+
+### Gráficos • 0.2.0
+
+Use [Charts.lua](examples/Charts.lua) como LocalScript ao lado do ModuleScript Library. O exemplo mostra FPS por intervalo e o maior tempo de quadro em cada intervalo de aproximadamente 250 ms. Ao ocultar a janela ou mudar de aba, a coleta pausa. A escala automática se adapta às amostras visíveis. Use Min e Max para fixar os limites.
+
+```lua
+local chart = box:AddChart("Latency", {
+    Mode = "Line", -- ou "Bars"
+    Unit = "ms", Capacity = 32, Decimals = 1,
+    Values = { 14, 18, 12, 13, 16 },
+})
+chart:Push(15.4)
+chart:SetValues({}) -- limpa a série
+```
+
+Cada gráfico armazena de 2 a 64 amostras. Use um identificador exclusivo por controle. O gráfico não inicia um loop próprio. O exemplo cria uma única conexão gerenciada pela biblioteca para os dois gráficos.
+
+
 
 Basalt é um fork de interface do [Obsidian](https://github.com/deividcomsono/Obsidian), baseado no commit `9439493`. A janela usa três colunas como marca, uma barra na aba selecionada e uma régua abaixo do valor dos sliders. O tema inicial combina BuilderSans e RobotoMono.
 
@@ -49,6 +69,9 @@ Use `Library:Unload()` ao encerrar. Os controles de cor continuam mostrando o es
 Este checkout é local. Depois de publicar em uma conta autorizada, preencha apenas `repo` no exemplo com a raiz raw do fork, terminada em barra. O exemplo passa a raiz à biblioteca para os PNGs. Sem a raiz, a biblioteca usa os IDs de imagem originais. O carregador remoto herdado exige um ambiente que ofereça HTTP e carregamento dinâmico. Para o uso normal no Studio, use ModuleScripts. A publicação e o registro de pacotes não estão configurados.
 
 ## English
+
+Use [Charts.lua](examples/Charts.lua) as a LocalScript next to Library. AddChart accepts Line or Bars. Push appends a finite value to a bounded history and SetValues replaces it. The example samples average FPS and peak frame duration roughly four times per second while its tab is visible.
+
 
 Basalt is a UI fork of Obsidian at `9439493`. It keeps the original controls, managers and method names. The default skin uses grayscale surfaces, BuilderSans labels and RobotoMono readouts. The code above is a minimal client example.
 

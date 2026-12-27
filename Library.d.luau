@@ -840,6 +840,25 @@ export type UIPassthrough = {
     Destroy: (self: UIPassthrough) -> (),
 }
 
+export type ChartInfo = {
+    Mode: ("Line" | "Bars")?,
+    Capacity: number?,
+    Height: number?,
+    Decimals: number?,
+    Unit: string?,
+    Min: number?,
+    Max: number?,
+    Visible: boolean?,
+    Values: { number }?,
+    StartLabel: string?,
+    EndLabel: string?,
+}
+
+export type Chart = UIPassthrough & {
+    Push: (self: Chart, value: number) -> (),
+    SetValues: (self: Chart, values: { number }) -> (),
+}
+
 export type Divider = {
     Connections: { RBXScriptConnection },
     Destroyed: boolean,
@@ -906,6 +925,7 @@ export type BaseGroupbox = {
     AddViewport: (self: BaseGroupbox, Idx: string, Info: ViewportInfo) -> Viewport,
     AddImage: (self: BaseGroupbox, Idx: string, Info: ImageInfo) -> Image,
     AddVideo: (self: BaseGroupbox, Idx: string, Info: VideoInfo) -> Video,
+    AddChart: (self: BaseGroupbox, Idx: string, Info: ChartInfo?) -> Chart,
     AddUIPassthrough: (self: BaseGroupbox, Idx: string, Info: UIPassthroughInfo) -> UIPassthrough,
     AddDependencyBox: (self: BaseGroupbox) -> DependencyBox,
     AddDependencyGroupbox: (self: BaseGroupbox) -> DependencyGroupbox,
@@ -1490,6 +1510,10 @@ export type Library = {
     IsLightTheme: boolean,
     Style: {
         Grid: number,
+        Samples: number,
+        Readout: number,
+        Tick: number,
+        Travel: number,
         Stroke: number,
         Radius: number,
         Small: number,
