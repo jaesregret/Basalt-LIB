@@ -13193,15 +13193,15 @@ function Library:CreateWindow(WindowInfo)
         --// Container \\--
 Container = New("Frame", {
     AnchorPoint = Vector2.new(0, 0),
-            BackgroundColor3 = function()
-                return Library.Scheme.BackgroundColor
-            end,
-            ClipsDescendants = true,
-            Name = "Container",
-            Position = UDim2.new(0, 0, 0, 94),
-            Size = UDim2.new(1, 0, 1, -115),
-            Parent = MainFrame,
-        })
+    BackgroundColor3 = function()
+        return Library.Scheme.BackgroundColor
+    end,
+    ClipsDescendants = true,
+    Name = "Container",
+    Position = UDim2.new(0, 0, 0, 94),
+    Size = UDim2.new(1, 0, 1, -115),
+    Parent = MainFrame,
+})
         New("UIPadding", {
             PaddingBottom = UDim.new(0, 0),
             PaddingLeft = UDim.new(0, 6),
