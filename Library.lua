@@ -13609,13 +13609,13 @@ function Library:CreateWindow(WindowInfo)
         Icon = Library:GetCustomIcon(Icon)
         if ParentTab then
             TabButton = New("TextButton", {
-                AutomaticSize = Enum.AutomaticSize.X,
-                BackgroundColor3 = "MainColor",
-                LayoutOrder = Order,
-                Size = UDim2.fromScale(0, 1),
-                Text = "",
-                Parent = ParentTab.SubTabBar,
-            })
+    BackgroundColor3 = "SelectedColor",
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, -(TabButtonsStyle.Padding * 2), 0, 40),
+    Text = "",
+    LayoutOrder = Order,
+    Parent = Tabs,
+})
             table.insert(
                 Library.Corners,
                 New("UICorner", {
