@@ -6973,7 +6973,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 6 + MarginTop + MarginBottom),
+            Size = UDim2.new(1, 0, 0, (Text and Style.Grid * 5 or Style.Grid * 2) + MarginTop + MarginBottom),
             Parent = Container,
         })
 
@@ -6996,40 +6996,40 @@ do
                 Size = UDim2.fromScale(1, 1),
                 Text = Text,
                 TextSize = 14,
-                TextTransparency = 0.5,
+                TextColor3 = "SecondaryColor",
                 TextXAlignment = Enum.TextXAlignment.Center,
                 Parent = InnerHolder,
             })
 
             local X, _ = Library:GetTextBounds(Text, TextLabel.FontFace, TextLabel.TextSize, TextLabel.AbsoluteSize.X / Library.DPIScale)
-            local SizeX = X // 2 + 10
+            local SizeX = X // 2 + Style.Grid * 2
 
             New("Frame", {
                 AnchorPoint = Vector2.new(0, 0.5),
-                BackgroundColor3 = "MainColor",
+                BackgroundColor3 = "OutlineColor",
                 BorderColor3 = "OutlineColor",
-                BorderSizePixel = 1,
+                BorderSizePixel = 0,
                 Position = UDim2.fromScale(0, 0.5),
-                Size = UDim2.new(0.5, -SizeX, 0, 2),
+                Size = UDim2.new(0.5, -SizeX, 0, Style.Stroke),
                 Parent = InnerHolder,
             })
             New("Frame", {
                 AnchorPoint = Vector2.new(1, 0.5),
-                BackgroundColor3 = "MainColor",
+                BackgroundColor3 = "OutlineColor",
                 BorderColor3 = "OutlineColor",
-                BorderSizePixel = 1,
+                BorderSizePixel = 0,
                 Position = UDim2.fromScale(1, 0.5),
-                Size = UDim2.new(0.5, -SizeX, 0, 2),
+                Size = UDim2.new(0.5, -SizeX, 0, Style.Stroke),
                 Parent = InnerHolder,
             })
         else
             New("Frame", {
                 AnchorPoint = Vector2.new(0, 0.5),
-                BackgroundColor3 = "MainColor",
+                BackgroundColor3 = "OutlineColor",
                 BorderColor3 = "OutlineColor",
-                BorderSizePixel = 1,
+                BorderSizePixel = 0,
                 Position = UDim2.fromScale(0, 0.5),
-                Size = UDim2.new(1, 0, 0, 2),
+                Size = UDim2.new(1, 0, 0, Style.Stroke),
                 Parent = InnerHolder,
             })
         end
@@ -7127,6 +7127,7 @@ do
             Size = UDim2.new(1, 0, 0, 18),
             Text = Label.Text,
             TextSize = Data.Size,
+            TextColor3 = "FontColor",
             TextWrapped = Label.DoesWrap,
             TextXAlignment = Groupbox.IsKeyTab and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
             Visible = Label.Visible,
@@ -7434,6 +7435,7 @@ do
                     return
                 end
 
+                TweenService:Create(Button.Base, Library.TweenInfo, { BackgroundColor3 = Library.Scheme.HoverColor }):Play()
                 Button.Tween = TweenService:Create(Button.Label, Library.TweenInfo, {
                     TextTransparency = 0,
                 })
@@ -7448,6 +7450,7 @@ do
                     return
                 end
 
+                TweenService:Create(Button.Base, Library.TweenInfo, { BackgroundColor3 = Library.Scheme.MainColor }):Play()
                 Button.Tween = TweenService:Create(Button.Label, Library.TweenInfo, {
                     TextTransparency = 0.4,
                 })
@@ -7857,7 +7860,7 @@ do
         })
 
         local CheckImage = Library:CreateIcon(CheckIcon, {
-            ImageColor3 = "FontColor",
+            ImageColor3 = "OnAccentColor",
             ImageTransparency = 1,
             Position = UDim2.fromOffset(2, 2),
             Size = UDim2.new(1, -4, 1, -4),
@@ -7875,9 +7878,12 @@ do
 
             CheckboxStroke.Transparency = Toggle.Disabled and 0.5 or 0
 
+            local ink = Toggle.Disabled and "DisabledColor" or (Toggle.Risky and "RedColor" or "FontColor")
+            Label.TextColor3 = Library.Scheme[ink]
+            Library.Registry[Label].TextColor3 = ink
             if Toggle.Disabled then
-                Label.TextTransparency = 0.8
-                SetIconProperties(CheckImage, { ImageTransparency = Toggle.Value and 0.8 or 1 })
+                Label.TextTransparency = 0
+                SetIconProperties(CheckImage, { ImageColor3 = "DisabledColor", ImageTransparency = Toggle.Value and 0 or 1 })
 
                 Checkbox.BackgroundColor3 = Library.Scheme.BackgroundColor
                 Library.Registry[Checkbox].BackgroundColor3 = "BackgroundColor"
@@ -7888,10 +7894,11 @@ do
             TweenService:Create(Label, Library.TweenInfo, {
                 TextTransparency = Toggle.Value and 0 or 0.4,
             }):Play()
+            SetIconProperties(CheckImage, { ImageColor3 = "OnAccentColor" })
             TweenIcon(CheckImage, { ImageTransparency = Toggle.Value and 0 or 1 })
 
-            Checkbox.BackgroundColor3 = Library.Scheme.MainColor
-            Library.Registry[Checkbox].BackgroundColor3 = "MainColor"
+            Checkbox.BackgroundColor3 = Toggle.Value and Library.Scheme.AccentColor or Library.Scheme.MainColor
+            Library.Registry[Checkbox].BackgroundColor3 = Toggle.Value and "AccentColor" or "MainColor"
         end
 
         function Toggle:OnChanged(Func)
@@ -8144,8 +8151,11 @@ do
             Library.Registry[Switch].BackgroundColor3 = Toggle.Value and "AccentColor" or "MainColor"
             Library.Registry[SwitchStroke].Color = Toggle.Value and "AccentColor" or "OutlineColor"
 
+            local ink = Toggle.Disabled and "DisabledColor" or (Toggle.Risky and "RedColor" or "FontColor")
+            Label.TextColor3 = Library.Scheme[ink]
+            Library.Registry[Label].TextColor3 = ink
             if Toggle.Disabled then
-                Label.TextTransparency = 0.8
+                Label.TextTransparency = 0
                 Ball.AnchorPoint = Vector2.new(Offset, 0)
                 Ball.Position = UDim2.fromScale(Offset, 0)
 
@@ -8165,8 +8175,8 @@ do
                 Position = UDim2.fromScale(Offset, 0),
             }):Play()
 
-            Ball.BackgroundColor3 = Library.Scheme.FontColor
-            Library.Registry[Ball].BackgroundColor3 = "FontColor"
+            Ball.BackgroundColor3 = Toggle.Value and Library.Scheme.OnAccentColor or Library.Scheme.FontColor
+            Library.Registry[Ball].BackgroundColor3 = Toggle.Value and "OnAccentColor" or "FontColor"
         end
 
         function Toggle:OnChanged(Func)
