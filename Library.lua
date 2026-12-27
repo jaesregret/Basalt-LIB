@@ -173,7 +173,7 @@ local Style = {
     Ambient = Color3.fromHex("929292"),
     LightColor = Color3.fromHex("F0F0F0"),
     LightDirection = Vector3.new(-1, -1, -0.6),
-    Radius = 3,
+    Radius = 9,
     Stroke = 1,
     Small = 14,
     Caption = 15,
@@ -181,21 +181,21 @@ local Style = {
     DialogTitle = 18,
     WindowTitle = 20,
     Body = Enum.Font.BuilderSans,
-    Fast = 0.12,
-    Normal = 0.15,
-    Slow = 0.18,
+    Fast = 0.14,
+    Normal = 0.20,
+    Slow = 0.26,
     Palette = {
-        BackgroundColor = Color3.fromHex("0A0A0A"),
-        SidebarColor = Color3.fromHex("0E0E0E"),
-        MainColor = Color3.fromHex("141414"),
-        HoverColor = Color3.fromHex("1C1C1C"),
-        SelectedColor = Color3.fromHex("242424"),
-        OutlineColor = Color3.fromHex("262626"),
-        AccentColor = Color3.fromHex("D4D4D4"),
-        FontColor = Color3.fromHex("F0F0F0"),
-        SecondaryColor = Color3.fromHex("929292"),
-        DisabledColor = Color3.fromHex("525252"),
-        OnAccentColor = Color3.fromHex("0A0A0A"),
+        BackgroundColor = Color3.fromHex("101010"),
+        SidebarColor = Color3.fromHex("151515"),
+        MainColor = Color3.fromHex("1C1C1C"),
+        HoverColor = Color3.fromHex("292929"),
+        SelectedColor = Color3.fromHex("303030"),
+        OutlineColor = Color3.fromHex("383838"),
+        AccentColor = Color3.fromHex("FF3737"),
+        FontColor = Color3.fromHex("FFFFFF"),
+        SecondaryColor = Color3.fromHex("A0A0A0"),
+        DisabledColor = Color3.fromHex("606060"),
+        OnAccentColor = Color3.fromHex("FFFFFF"),
         Mono = Font.fromEnum(Enum.Font.RobotoMono),
         Font = Font.fromEnum(Enum.Font.BuilderSans),
         BackgroundImage = "",
@@ -282,10 +282,10 @@ local Library = {
         Enabled = true,
         ToggleWindow = true,
         TabSwitch = true,
-        Groupbox = false,
+        Groupbox = true,
         Dropdown = true,
-        KeyPicker = false,
-        ColorPicker = false,
+        KeyPicker = true,
+        ColorPicker = true,
     },
 
     --// States \\--
@@ -465,10 +465,10 @@ local Templates = {
             Enabled = true,
             ToggleWindow = true,
             TabSwitch = true,
-            Groupbox = false,
+            Groupbox = true,
             Dropdown = true,
-            KeyPicker = false,
-            ColorPicker = false,
+            KeyPicker = true,
+            ColorPicker = true,
         },
 
         TabTransitionTime = Style.Slow,
@@ -16610,7 +16610,9 @@ function Library:CreateWindow(WindowInfo)
         Window:SetSidebarWidth(WindowInfo.SidebarCompactWidth)
     end
     if WindowInfo.AutoShow and not Library.ActiveLoading then
-        task.spawn(Library.Toggle)
+        task.spawn(function()
+            Library:Toggle(true)
+        end)
     end
 
     if Library.IsMobile then
