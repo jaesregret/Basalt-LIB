@@ -392,7 +392,8 @@ local Templates = {
 
     --// Library \\--
     Window = {
-        Title = "No Title",
+        Title = "Basalt",
+        CornerMarks = true,
         Footer = "No Footer",
 
         Position = UDim2.fromOffset(6, 6),
@@ -456,10 +457,10 @@ local Templates = {
         TabSwipeOffset = 26,
         TabSwipeFrom = "bottom",
         TabButtonsStyle = {
-            Gap = 0,
-            Padding = 0,
-            CornerRadius = 0,
-            Indicator = false,
+            Gap = Style.Grid,
+            Padding = Style.Grid,
+            CornerRadius = Style.Radius,
+            Indicator = true,
             IndicatorWidth = 2,
             IndicatorHeight = 20,
         },
@@ -12483,7 +12484,8 @@ function Library:CreateWindow(WindowInfo)
             Size = UDim2.fromScale(1, 1),
             Text = WindowInfo.Footer,
             TextSize = 14,
-            TextTransparency = 0.5,
+            TextColor3 = "SecondaryColor",
+            FontFace = "Mono",
             Parent = BottomBar,
         })
 
@@ -12517,7 +12519,7 @@ function Library:CreateWindow(WindowInfo)
         --// Tabs \\--
         Tabs = New("ScrollingFrame", {
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            BackgroundColor3 = "BackgroundColor",
+            BackgroundColor3 = "SidebarColor",
             CanvasSize = UDim2.fromScale(0, 0),
             Position = UDim2.fromOffset(0, 49),
             ScrollBarImageTransparency = 1,
@@ -12967,7 +12969,7 @@ function Library:CreateWindow(WindowInfo)
             })
         else
             TabButton = New("TextButton", {
-                BackgroundColor3 = "MainColor",
+                BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 40),
                 Text = "",
@@ -13215,14 +13217,14 @@ function Library:CreateWindow(WindowInfo)
         local WarningText
         do
             WarningBox = New("Frame", {
-                BackgroundColor3 = Color3.fromRGB(127, 0, 0),
+                BackgroundColor3 = Library.Scheme.SelectedColor,
                 Position = UDim2.fromOffset(2, 0),
                 Size = UDim2.new(1, -5, 0, 0),
                 Parent = WarningBoxHolder,
             })
             Library:AddToRegistry(WarningBox, {
                 BackgroundColor3 = function()
-                    return Tab.WarningBox.IsNormal == true and Library.Scheme.BackgroundColor or Color3.fromRGB(127, 0, 0)
+                    return Tab.WarningBox.IsNormal == true and Library.Scheme.BackgroundColor or Library.Scheme.SelectedColor
                 end
             })
             table.insert(
@@ -13235,12 +13237,12 @@ function Library:CreateWindow(WindowInfo)
             WarningBoxOutline, WarningBoxShadowOutline = Library:AddOutline(WarningBox)
             Library:AddToRegistry(WarningBoxOutline, {
                 Color = function()
-                    return Tab.WarningBox.IsNormal == true and Library.Scheme.OutlineColor or Color3.fromRGB(255, 50, 50)
+                    return Tab.WarningBox.IsNormal == true and Library.Scheme.OutlineColor or Library.Scheme.AccentColor
                 end
             })
             Library:AddToRegistry(WarningBoxShadowOutline, {
                 Color = function()
-                    return Tab.WarningBox.IsNormal == true and Library.Scheme.DarkColor or Color3.fromRGB(85, 0, 0)
+                    return Library.Scheme.DarkColor
                 end
             })
 
@@ -13265,26 +13267,26 @@ function Library:CreateWindow(WindowInfo)
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, -4, 0, 14),
                 Text = "",
-                TextColor3 = Color3.fromRGB(255, 50, 50),
+                TextColor3 = Library.Scheme.AccentColor,
                 TextSize = 14,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Parent = WarningBoxScrollingFrame,
             })
             Library:AddToRegistry(WarningTitle, {
                 TextColor3 = function()
-                    return Tab.WarningBox.IsNormal == true and Library.Scheme.FontColor or Color3.fromRGB(255, 50, 50)
+                    return Tab.WarningBox.IsNormal == true and Library.Scheme.FontColor or Library.Scheme.AccentColor
                 end
             })
 
             WarningStroke = New("UIStroke", {
                 ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
-                Color = Color3.fromRGB(169, 0, 0),
+                Color = Library.Scheme.OutlineColor,
                 LineJoinMode = Enum.LineJoinMode.Miter,
                 Parent = WarningTitle,
             })
             Library:AddToRegistry(WarningStroke, {
                 Color = function()
-                    return Tab.WarningBox.IsNormal == true and Library.Scheme.OutlineColor or Color3.fromRGB(169, 0, 0)
+                    return Library.Scheme.OutlineColor
                 end
             })
 
@@ -13423,7 +13425,7 @@ function Library:CreateWindow(WindowInfo)
 
             do
                 TabboxHolder = New("Frame", {
-                    BackgroundColor3 = "BackgroundColor",
+                    BackgroundColor3 = "SidebarColor",
                     Size = UDim2.fromScale(1, 0),
                     Parent = BoxHolder,
                 })
@@ -13855,7 +13857,7 @@ function Library:CreateWindow(WindowInfo)
 
             do
                 GroupboxHolder = New("Frame", {
-                    BackgroundColor3 = "BackgroundColor",
+                    BackgroundColor3 = "SidebarColor",
                     Size = UDim2.fromScale(1, 0),
                     Parent = BoxHolder,
                 })
@@ -13885,6 +13887,16 @@ function Library:CreateWindow(WindowInfo)
                     Parent = GroupboxTop,
                 })
 
+                if WindowInfo.CornerMarks then
+                    for _, size in { UDim2.fromOffset(Style.Grid * 2, Style.Stroke), UDim2.fromOffset(Style.Stroke, Style.Grid * 2) } do
+                        New("Frame", {
+                            BackgroundColor3 = "AccentColor",
+                            Position = UDim2.fromOffset(-Style.Grid, -Style.Grid),
+                            Size = size,
+                            Parent = GroupboxTop,
+                        })
+                    end
+                end
                 local BoxIcon = Library:GetCustomIcon(Info.IconName)
                 if BoxIcon then
                     Library:CreateIcon(BoxIcon, {
@@ -13936,7 +13948,7 @@ function Library:CreateWindow(WindowInfo)
                     Size = UDim2.fromScale(1, 0),
                     Text = Info.Description or "",
                     TextSize = 14,
-                    TextTransparency = 0.5,
+                    TextColor3 = "SecondaryColor",
                     TextWrapped = true,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Visible = (Info.Description ~= nil),
@@ -14599,7 +14611,7 @@ function Library:CreateWindow(WindowInfo)
         Icon = if Icon == "key" then KeyIcon else Library:GetCustomIcon(Icon)
         do
             TabButton = New("TextButton", {
-                BackgroundColor3 = "MainColor",
+                BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 40),
                 Text = "",
@@ -14992,7 +15004,7 @@ function Library:CreateWindow(WindowInfo)
         Icon = Library:GetCustomIcon(Icon)
         do
             TabButton = New("TextButton", {
-                BackgroundColor3 = "MainColor",
+                BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 40),
                 Text = "",

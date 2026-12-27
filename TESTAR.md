@@ -1,2 +1,4 @@
 
 1. Abrir o exemplo sem config salva. Conferir tons, BuilderSans, DPI 75/100/150 e trocar o tema de volta para Default.
+
+2. Alternar abas normais, de chave, customizadas e internas. Compactar a lateral, recolher caixas, testar CornerMarks = false e aviso.
