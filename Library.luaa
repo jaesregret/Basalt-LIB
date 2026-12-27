@@ -165,7 +165,7 @@ do
 end
 
 local Style = {
-    Grid = 6,
+    Grid = 4,
     Samples = 32,
     Readout = 24,
     Tick = 12,
@@ -175,27 +175,27 @@ local Style = {
     LightDirection = Vector3.new(-1, -1, -0.6),
     Radius = 8,
     Stroke = 1,
-    Small = 13,
-    Caption = 14,
-    Heading = 15,
-    DialogTitle = 17,
-    WindowTitle = 18,
+    Small = 14,
+    Caption = 15,
+    Heading = 16,
+    DialogTitle = 18,
+    WindowTitle = 20,
     Body = Enum.Font.BuilderSans,
     Fast = 0.12,
     Normal = 0.15,
     Slow = 0.18,
     Palette = {
-        BackgroundColor = Color3.fromHex("111111"),
-        SidebarColor = Color3.fromHex("171717"),
+        BackgroundColor = Color3.fromHex("101010"),
+        SidebarColor = Color3.fromHex("151515"),
         MainColor = Color3.fromHex("1B1B1B"),
-        HoverColor = Color3.fromHex("262626"),
-        SelectedColor = Color3.fromHex("303030"),
+        HoverColor = Color3.fromHex("252525"),
+        SelectedColor = Color3.fromHex("2B2B2B"),
         OutlineColor = Color3.fromHex("303030"),
-        AccentColor = Color3.fromHex("E6E6E6"),
-        FontColor = Color3.fromHex("F2F2F2"),
+        AccentColor = Color3.fromHex("E5E5E5"),
+        FontColor = Color3.fromHex("F5F5F5"),
         SecondaryColor = Color3.fromHex("858585"),
-        DisabledColor = Color3.fromHex("626262"),
-        OnAccentColor = Color3.fromHex("111111"),
+        DisabledColor = Color3.fromHex("5B5B5B"),
+        OnAccentColor = Color3.fromHex("0A0A0A"),
         Mono = Font.fromEnum(Enum.Font.RobotoMono),
         Font = Font.fromEnum(Enum.Font.BuilderSans),
         BackgroundImage = "",
@@ -270,12 +270,12 @@ local Library = {
     TabSwipeOffset = Style.Travel,
     TabSwipeFrom = "bottom",
 
-    WindowAnimationInfo = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+    WindowAnimationInfo = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
     DropdownTransitionInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     KeyPickerTransitionInfo = TweenInfo.new(Style.Normal, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     ColorPickerTransitionInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 
-    GroupboxTweenInfo = TweenInfo.new(0.20, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+    GroupboxTweenInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     RotatingChevronTweenInfo = TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 
     Animations = {
@@ -405,7 +405,7 @@ local Templates = {
 
     --// Library \\--
     Window = {
-        Title = "Patch Hub",
+        Title = "Basalt",
         CornerMarks = false,
         ShowLogo = true,
         ActiveMarker = true,
@@ -414,7 +414,7 @@ local Templates = {
         Footer = "No Footer",
 
         Position = UDim2.fromOffset(6, 6),
-        Size = UDim2.fromOffset(760, 580),
+        Size = UDim2.fromOffset(560, 560),
         IconSize = UDim2.fromOffset(30, 30),
 
         AutoShow = true,
@@ -433,7 +433,7 @@ local Templates = {
 
         CornerRadius = Style.Radius,
         NotifySide = "Right",
-        ShowCustomCursor = true,
+        ShowCustomCursor = false,
 
         Font = Style.Body,
         ToggleKeybind = Enum.KeyCode.RightControl,
@@ -471,13 +471,13 @@ local Templates = {
             ColorPicker = false,
         },
 
-        TabTransitionTime = 0.20,
+        TabTransitionTime = 0.22,
         TabSwipeOffset = Style.Travel,
         TabSwipeFrom = "bottom",
         TabButtonsStyle = {
-            Gap = 6,
-            Padding = 6,
-            CornerRadius = 8,
+            Gap = Style.Grid,
+            Padding = Style.Grid,
+            CornerRadius = Style.Radius,
             Indicator = true,
             IndicatorWidth = 2,
             IndicatorHeight = 20,
