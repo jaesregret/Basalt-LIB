@@ -8,3 +8,5 @@
 4. Arrastar slider até os limites e editar 1e9. Conferir foco, busca vazia, reciclagem na rolagem, seleção múltipla, HSV, RGB, atalhos e toque.
 
 5. Exibir os quatro avisos, fechar antes do prazo, conferir timer, tooltip, menu, diálogo e loading. Arrastar, ocultar e reabrir watermark. Verificar texto manual e Unload durante atualização.
+
+6. Comparar None, Grid, Dots e Hatch. Redimensionar, ocultar marca, subtítulo e marcador. Conferir os oito temas, Obsidian, tema salvo e retorno ao Default.

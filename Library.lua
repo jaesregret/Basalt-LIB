@@ -391,6 +391,10 @@ local Templates = {
     Window = {
         Title = "Basalt",
         CornerMarks = true,
+        ShowLogo = true,
+        ActiveMarker = true,
+        Subtitle = "",
+        Pattern = "None",
         Footer = "No Footer",
 
         Position = UDim2.fromOffset(6, 6),
@@ -5907,7 +5911,7 @@ do
 
         local FooterBackground = New("Frame", {
             BackgroundColor3 = function()
-                return Library:GetBetterColor(Library.Scheme.BackgroundColor, 4)
+                return Library.Scheme.SidebarColor
             end,
             ClipsDescendants = true,
             Size = UDim2.new(1, 0, 0, FooterHeight),
@@ -6375,7 +6379,7 @@ do
 
         table.insert(ColorPicker.Connections, CopyColorButton.MouseEnter:Connect(function()
             TweenService:Create(CopyColorButton, Library.TweenInfo, {
-                BackgroundColor3 = Library:GetBetterColor(Library.Scheme.MainColor, 10),
+                BackgroundColor3 = Library.Scheme.SelectedColor,
             }):Play()
         end))
 
@@ -6387,7 +6391,7 @@ do
 
         table.insert(ColorPicker.Connections, PasteColorButton.MouseEnter:Connect(function()
             TweenService:Create(PasteColorButton, Library.TweenInfo, {
-                BackgroundColor3 = Library:GetBetterColor(Library.Scheme.MainColor, 10),
+                BackgroundColor3 = Library.Scheme.SelectedColor,
             }):Play()
         end))
 
@@ -11954,6 +11958,7 @@ function Library:CreateWindow(WindowInfo)
     local DividerLine
     local TitleHolder
     local WindowTitle
+    local subtitleLabel
     local WindowIcon
     local RightWrapper
     local SearchBox
@@ -12215,7 +12220,7 @@ function Library:CreateWindow(WindowInfo)
 
         MainFrame = New("TextButton", {
             BackgroundColor3 = function()
-                return Library:GetBetterColor(Library.Scheme.BackgroundColor, -1)
+                return Library.Scheme.BackgroundColor
             end,
             Name = "Main",
             Text = "",
@@ -12327,6 +12332,21 @@ function Library:CreateWindow(WindowInfo)
                 Size = WindowInfo.IconSize,
                 Parent = TitleHolder,
             })
+        elseif WindowInfo.ShowLogo then
+            WindowIcon = New("Frame", {
+                BackgroundTransparency = 1,
+                Size = WindowInfo.IconSize,
+                Parent = TitleHolder,
+            })
+            for column, height in { 3, 5, 4 } do
+                New("Frame", {
+                    AnchorPoint = Vector2.new(0.5, 1),
+                    Position = UDim2.new(0.5, (column - 2) * (Style.Grid + 2), 0.5, Style.Grid * 2),
+                    Size = UDim2.fromOffset(Style.Grid, Style.Grid * height),
+                    BackgroundColor3 = column == 1 and "SecondaryColor" or "AccentColor",
+                    Parent = WindowIcon,
+                })
+            end
         else
             WindowIcon = New("TextLabel", {
                 BackgroundTransparency = 1,
@@ -12345,9 +12365,23 @@ function Library:CreateWindow(WindowInfo)
             TextSize = 20,
             TextTruncate = Enum.TextTruncate.AtEnd,
             TextXAlignment = Enum.TextXAlignment.Left,
-            TextYAlignment = Enum.TextYAlignment.Center,
+            TextYAlignment = WindowInfo.Subtitle ~= "" and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
             Parent = TitleHolder,
         })
+
+        if WindowInfo.Subtitle ~= "" then
+            subtitleLabel = New("TextLabel", {
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 0, 1, -Style.Grid * 4),
+                Size = UDim2.new(1, 0, 0, Style.Grid * 4),
+                Text = WindowInfo.Subtitle,
+                TextSize = Style.Small,
+                TextColor3 = "SecondaryColor",
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Parent = WindowTitle,
+            })
+        end
 
         RefreshWindowTitleSize = function()
             local IconWidth = 0
@@ -12357,7 +12391,8 @@ function Library:CreateWindow(WindowInfo)
 
             local MaxWidth = math.max(0, (TitleHolder.AbsoluteSize.X / Library.DPIScale) - IconWidth - 12)
             local NaturalWidth = Library:GetTextBounds(WindowTitle.Text, Library.Scheme.Font, WindowTitle.TextSize)
-            WindowTitle.Size = UDim2.new(0, math.min(NaturalWidth, MaxWidth), 1, 0)
+            WindowTitle.Size = if subtitleLabel then UDim2.fromOffset(MaxWidth, Style.Grid * 9)
+                else UDim2.new(0, math.min(NaturalWidth, MaxWidth), 1, 0)
         end
         RefreshWindowTitleSize()
 
@@ -12508,7 +12543,7 @@ function Library:CreateWindow(WindowInfo)
         BottomBackground = New("Frame", {
             AnchorPoint = Vector2.new(0, 1),
             BackgroundColor3 = function()
-                return Library:GetBetterColor(Library.Scheme.BackgroundColor, 4)
+                return Library.Scheme.SidebarColor
             end,
             Position = UDim2.fromScale(0, 1),
             Size = UDim2.new(1, 0, 0, math.max(20, WindowInfo.CornerRadius * 2)),
@@ -12603,7 +12638,7 @@ function Library:CreateWindow(WindowInfo)
         Container = New("Frame", {
             AnchorPoint = Vector2.new(1, 0),
             BackgroundColor3 = function()
-                return Library:GetBetterColor(Library.Scheme.BackgroundColor, 1)
+                return Library.Scheme.BackgroundColor
             end,
             ClipsDescendants = true,
             Name = "Container",
@@ -12620,6 +12655,44 @@ function Library:CreateWindow(WindowInfo)
         })
 
         Library.WindowContainer = Container
+        local pattern = WindowInfo.Pattern
+        if pattern == "Grid" or pattern == "Dots" or pattern == "Hatch" then
+            local layer = New("Frame", {
+                Name = "Pattern",
+                BackgroundTransparency = 1,
+                Size = UDim2.fromScale(1, 1),
+                ClipsDescendants = true,
+                Parent = Container,
+            })
+            local function draw(x, y, size, angle)
+                New("Frame", {
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.fromScale(x, y),
+                    Size = size,
+                    Rotation = angle,
+                    BackgroundColor3 = "OutlineColor",
+                    BackgroundTransparency = 0.6,
+                    Parent = layer,
+                })
+            end
+            local unit = Style.Stroke
+            if pattern == "Dots" then
+                for x = 1, 15 do
+                    for y = 1, 15 do
+                        draw(x / 16, y / 16, UDim2.fromOffset(unit * 2, unit * 2), 0)
+                    end
+                end
+            elseif pattern == "Grid" then
+                for n = 1, 15 do
+                    draw(n / 16, 0.5, UDim2.new(0, unit, 1, 0), 0)
+                    draw(0.5, n / 16, UDim2.new(1, 0, 0, unit), 0)
+                end
+            else
+                for n = -16, 32 do
+                    draw(n / 16, 0.5, UDim2.new(0, unit, 2, 0), 30)
+                end
+            end
+        end
     end
 
     --// Window Table \\--
@@ -12855,7 +12928,7 @@ function Library:CreateWindow(WindowInfo)
         end
 
         WindowTitle.Visible = not IsCompact
-        if not WindowInfo.Icon then
+        if not WindowInfo.Icon and not WindowInfo.ShowLogo then
             WindowIcon.Visible = IsCompact
         end
 
@@ -12906,7 +12979,7 @@ function Library:CreateWindow(WindowInfo)
     end
 
     function Window:ShowTabInfo(Name, Description)
-        CurrentTabLabel.Text = Name
+        CurrentTabLabel.Text = if WindowInfo.ActiveMarker then "▏ " .. Name else Name
         CurrentTabDescription.Text = Description or ""
         CurrentTabDescription.Visible = typeof(Description) == "string" and Description ~= ""
 
@@ -14346,7 +14419,7 @@ function Library:CreateWindow(WindowInfo)
             if SubTab then
                 local Title = string.format('<font transparency="0.5">%s /</font> <b>%s</b>', Name, SubTab.Name)
                 Window:ShowTabInfo(Title, SubTab.Description or Description)
-            elseif Description then
+            elseif Description or WindowInfo.ActiveMarker then
                 Window:ShowTabInfo(Name, Description)
             else
                 Window:HideTabInfo()
@@ -14944,7 +15017,7 @@ function Library:CreateWindow(WindowInfo)
 
             Library:PlayTabAnimation(Tab, true)
 
-            if Description then
+            if Description or WindowInfo.ActiveMarker then
                 Window:ShowTabInfo(Name, Description)
             end
 
@@ -15211,7 +15284,7 @@ function Library:CreateWindow(WindowInfo)
 
             Library:PlayTabAnimation(Tab, true)
 
-            if Description then
+            if Description or WindowInfo.ActiveMarker then
                 Window:ShowTabInfo(Name, Description)
             end
 
@@ -16119,7 +16192,7 @@ function Library:CreateLoading(LoadingInfo)
         Name = "Main",
         AnchorPoint = Vector2.new(0.5, 0.5),
         BackgroundColor3 = function()
-            return Library:GetBetterColor(Library.Scheme.BackgroundColor, -1)
+            return Library.Scheme.BackgroundColor
         end,
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(Loading.ShowSidebar and (Loading.ContentWidth + Loading.SidebarWidth) or Loading.WindowWidth, Loading.WindowHeight),
