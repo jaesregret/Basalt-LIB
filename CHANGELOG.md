@@ -1,3 +1,13 @@
+## Basalt 0.1.0 — local
+
+- Tema padrão monocromático e oito presets adicionais. O antigo Default continua disponível como Obsidian.
+- Marca, subtítulo, indicador, cantos decorativos e fundos opcionais.
+- Valores e atalhos monoespaçados, slider com régua, lista vazia e estados de controle.
+- Notificações por tipo, leitura de FPS, latência e hora no watermark, loading estático por padrão.
+- Exemplo local ou remoto, tipos estendidos e roteiro manual. Base original 9439493.
+
+## Obsidian
+
 ## 18.12.2026
 
 ```diff

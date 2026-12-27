@@ -29,7 +29,9 @@ local Toggles = {}
 local Options = {}
 local Tooltips = {}
 
-local BaseURL = "https://raw.githubusercontent.com/deividcomsono/Obsidian/refs/heads/main/"
+-- The example passes the fork's raw root. ModuleScripts use packaged Roblox IDs.
+local root = ...
+local BaseURL = if type(root) == "string" then root else ""
 local CustomImageManager = {}
 local CustomImageManagerAssets = {
     TransparencyTexture = {
@@ -155,8 +157,10 @@ do
         return success, errorMessage
     end
 
-    for AssetName, _ in CustomImageManagerAssets do
-        CustomImageManager.DownloadAsset(AssetName)
+    if BaseURL ~= "" then
+        for AssetName in CustomImageManagerAssets do
+            CustomImageManager.DownloadAsset(AssetName)
+        end
     end
 end
 
@@ -165,6 +169,10 @@ local Style = {
     Radius = 3,
     Stroke = 1,
     Small = 14,
+    Caption = 15,
+    Heading = 16,
+    DialogTitle = 18,
+    WindowTitle = 20,
     Body = Enum.Font.BuilderSans,
     Fast = 0.12,
     Normal = 0.15,
@@ -498,8 +506,8 @@ local Templates = {
         FooterButtons = {}
     },
     Loading = {
-        Title = "mspaint",
-        Icon = 95816097006870,
+        Title = "Basalt",
+        Icon = nil,
         IconSize = UDim2.fromOffset(30, 30),
 
         LoadingIcon = CustomImageManager.GetAsset("LoadingIcon"),
@@ -1619,8 +1627,10 @@ end
 function Library:UpdateColorsUsingRegistry()
     local scheme = Library.Scheme
     local base = Style.Palette
-    local neutral = scheme.BackgroundColor == base.BackgroundColor and scheme.MainColor == base.MainColor
-        and scheme.FontColor == base.FontColor and scheme.AccentColor == base.AccentColor
+    local neutral = scheme.BackgroundColor == base.BackgroundColor
+        and scheme.MainColor == base.MainColor
+        and scheme.FontColor == base.FontColor
+        and scheme.AccentColor == base.AccentColor
     local function tone(key, from, to, weight)
         scheme[key] = if neutral then base[key] else from:Lerp(to, weight)
     end
@@ -1632,7 +1642,8 @@ function Library:UpdateColorsUsingRegistry()
     scheme.Mono = base.Mono
     local accent = scheme.AccentColor
     scheme.OnAccentColor = if accent.R * 0.299 + accent.G * 0.587 + accent.B * 0.114 > 0.5
-        then base.DarkColor else base.WhiteColor
+        then base.DarkColor
+        else base.WhiteColor
     for Instance, Properties in Library.Registry do
         for Property, Index in Properties do
             local SchemeValue = GetSchemeValue(Index)
@@ -2162,6 +2173,8 @@ do
     end
 end
 
+CheckIcon = CheckIcon or Library:GetCustomIcon(CustomImageManager.GetAsset("CheckIcon"))
+
 --// Lib Functions \\--
 Library.Cursor = {}
 
@@ -2263,7 +2276,9 @@ function Library:GetBetterColor(Color: Color3, Add: number): Color3
 end
 
 function Library:GetLighterColor(Color: Color3): Color3
-    if Color == Library.Scheme.MainColor then return Library.Scheme.HoverColor end
+    if Color == Library.Scheme.MainColor then
+        return Library.Scheme.HoverColor
+    end
     local H, S, V = Color:ToHSV()
     return Color3.fromHSV(H, math.max(0, S - 0.1), math.min(1, V + 0.1))
 end
@@ -2817,7 +2832,8 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
     end
 
     if Showing then
-        local TweenInfo = Library.TabTransitionInfo or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        local TweenInfo = Library.TabTransitionInfo
+            or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         local Offset = Library.TabSwipeOffset or 26
         local SwipeFrom = string.lower(Library.TabSwipeFrom or "bottom")
         local StartPosition
@@ -3426,7 +3442,7 @@ function Library:AddDraggableLabel(...)
         Size = UDim2.fromOffset(0, 0),
         Position = UDim2.fromOffset(6, 6),
         Text = Text,
-        TextSize = 15,
+        TextSize = Style.Caption,
         ZIndex = 1,
         Parent = Floats,
     })
@@ -3562,7 +3578,7 @@ function Library:AddDraggableButton(...)
     local Button = New("TextButton", {
         BackgroundColor3 = "BackgroundColor",
         Position = UDim2.fromOffset(6, 6),
-        TextSize = 16,
+        TextSize = Style.Heading,
         ZIndex = 1,
         Parent = Floats,
     })
@@ -3671,7 +3687,7 @@ function Library:AddDraggableMenu(Name: string)
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, 34),
         Text = Name,
-        TextSize = 15,
+        TextSize = Style.Caption,
         TextXAlignment = Enum.TextXAlignment.Left,
         Parent = Holder,
     })
@@ -3839,17 +3855,23 @@ do
     function Library:SetWatermarkVisibility(Visible: boolean)
         stop()
         label:SetVisible(Visible)
-        if not Visible or custom or Library.Unloaded then return end
+        if not Visible or custom or Library.Unloaded then
+            return
+        end
 
         local frames, elapsed = 0, 0
         label:SetText("Basalt")
         connection = RunService.RenderStepped:Connect(function(dt)
             frames += 1
             elapsed += dt
-            if elapsed < 1 then return end
+            if elapsed < 1 then
+                return
+            end
             local ok, ping = pcall(LocalPlayer.GetNetworkPing, LocalPlayer)
             local latency = if ok then string.format("%.0f ms", ping * 1000) else "— ms"
-            label:SetText(string.format("Basalt   /   %.0f FPS   /   %s   /   %s", frames / elapsed, latency, os.date("%H:%M:%S")))
+            label:SetText(
+                string.format("Basalt   /   %.0f FPS   /   %s   /   %s", frames / elapsed, latency, os.date("%H:%M:%S"))
+            )
             frames, elapsed = 0, 0
         end)
     end
@@ -3929,8 +3951,8 @@ function Library:AddContextMenu(
     if IgnoreCornerRadius ~= true then
         if SpecificCornersOnly == "top" then
             Corner = New("UICorner", {
-                TopLeftRadius = UDim.new(0, Library.CornerRadius / 2),
-                TopRightRadius = UDim.new(0, Library.CornerRadius / 2),
+                TopLeftRadius = UDim.new(0, Library.CornerRadius),
+                TopRightRadius = UDim.new(0, Library.CornerRadius),
                 BottomRightRadius = UDim.new(0, 0),
                 BottomLeftRadius = UDim.new(0, 0),
                 Parent = Menu,
@@ -3939,29 +3961,29 @@ function Library:AddContextMenu(
             Corner = New("UICorner", {
                 TopLeftRadius = UDim.new(0, 0),
                 TopRightRadius = UDim.new(0, 0),
-                BottomRightRadius = UDim.new(0, Library.CornerRadius / 2),
-                BottomLeftRadius = UDim.new(0, Library.CornerRadius / 2),
+                BottomRightRadius = UDim.new(0, Library.CornerRadius),
+                BottomLeftRadius = UDim.new(0, Library.CornerRadius),
                 Parent = Menu,
             }); table.insert(Library.SpecificCorners, Corner)
         elseif SpecificCornersOnly == "no_left" then
             Corner = New("UICorner", {
                 TopLeftRadius = UDim.new(0, 0),
-                TopRightRadius = UDim.new(0, Library.CornerRadius / 2),
-                BottomRightRadius = UDim.new(0, Library.CornerRadius / 2),
+                TopRightRadius = UDim.new(0, Library.CornerRadius),
+                BottomRightRadius = UDim.new(0, Library.CornerRadius),
                 BottomLeftRadius = UDim.new(0, 0),
                 Parent = Menu,
             }); table.insert(Library.SpecificCorners, Corner)
         elseif SpecificCornersOnly == "no_top_left" then
             Corner = New("UICorner", {
                 TopLeftRadius = UDim.new(0, 0),
-                TopRightRadius = UDim.new(0, Library.CornerRadius / 2),
-                BottomRightRadius = UDim.new(0, Library.CornerRadius / 2),
-                BottomLeftRadius = UDim.new(0, Library.CornerRadius / 2),
+                TopRightRadius = UDim.new(0, Library.CornerRadius),
+                BottomRightRadius = UDim.new(0, Library.CornerRadius),
+                BottomLeftRadius = UDim.new(0, Library.CornerRadius),
                 Parent = Menu,
             }); table.insert(Library.SpecificCorners, Corner)
         else
             Corner = New("UICorner", {
-                CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                CornerRadius = UDim.new(0, Library.CornerRadius),
                 Parent = Menu,
             }); table.insert(Library.Corners, Corner)
         end
@@ -4275,7 +4297,7 @@ New("UIStroke", {
 table.insert(
     Library.Corners,
     New("UICorner", {
-        CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+        CornerRadius = UDim.new(0, Library.CornerRadius),
         Parent = TooltipLabel,
     })
 )
@@ -4623,40 +4645,7 @@ do
         local WipeTween
         local Hovering = false
         local KeyTransitioning = false
-        local HandleForwardTween = function(State)
-            if State ~= Enum.PlaybackState.Completed then
-                return
-            end
-
-            task.wait(1.5)
-            if SlideBackTween then
-                SlideBackTween:Play()
-            end
-        end
-
-        local HandleBackTween = function(State)
-            if State ~= Enum.PlaybackState.Completed then
-                return
-            end
-
-            task.wait(1.5)
-            if SlideForwardTween then
-                SlideForwardTween:Play()
-            end
-        end
-
-        local SlideForwardConn, SlideBackConn
         local CancelSlidingTweens = function()
-            if SlideForwardConn then
-                SlideForwardConn:Disconnect()
-                SlideForwardConn = nil
-            end
-
-            if SlideBackConn then
-                SlideBackConn:Disconnect()
-                SlideBackConn = nil
-            end
-
             if SlideForwardTween then
                 StopTween(SlideForwardTween, true)
                 SlideForwardTween = nil
@@ -4666,8 +4655,6 @@ do
                 StopTween(SlideBackTween, true)
                 SlideBackTween = nil
             end
-
-            RunService.RenderStepped:Wait()
         end
 
         local Picker = New("TextButton", {
@@ -4675,7 +4662,7 @@ do
             BackgroundColor3 = "MainColor",
             Size = UDim2.fromOffset(21, 21),
             Text = (IsForButton and SlideOverflow) and "" or KeyPicker.Value,
-            TextSize = 14,
+            TextSize = Style.Small,
             TextTransparency = 0.4,
             Parent = ToggleLabel,
         })
@@ -4689,7 +4676,7 @@ do
                 Size = UDim2.new(1, 0, 1, 0),
                 Position = UDim2.new(0, 0, 0, 0),
                 Text = KeyPicker.Value,
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextXAlignment = Enum.TextXAlignment.Center,
                 Parent = Picker,
             })
@@ -4701,10 +4688,10 @@ do
         })
 
         local PickerCorner = New("UICorner", {
-            TopLeftRadius = UDim.new(0, Library.CornerRadius / 2),
-            TopRightRadius = UDim.new(0, Library.CornerRadius / 2),
-            BottomRightRadius = UDim.new(0, Library.CornerRadius / 2),
-            BottomLeftRadius = UDim.new(0, Library.CornerRadius / 2),
+            TopLeftRadius = UDim.new(0, Library.CornerRadius),
+            TopRightRadius = UDim.new(0, Library.CornerRadius),
+            BottomRightRadius = UDim.new(0, Library.CornerRadius),
+            BottomLeftRadius = UDim.new(0, Library.CornerRadius),
             Parent = Picker,
         }); table.insert(Library.SpecificCorners, PickerCorner)
 
@@ -4742,11 +4729,17 @@ do
                 return
             end
 
+            if SlideForwardTween then
+                SlideForwardTween:Play()
+            end
             TweenPickerTextTransparency(0)
         end))
 
         table.insert(KeyPicker.Connections, Picker.MouseLeave:Connect(function()
             Hovering = false
+            if SlideBackTween then
+                SlideBackTween:Play()
+            end
 
             if ParentObj.Disabled or KeyTransitioning then
                 return
@@ -4792,7 +4785,7 @@ do
             table.insert(
                 Library.Corners,
                 New("UICorner", {
-                    CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                    CornerRadius = UDim.new(0, Library.CornerRadius),
                     Parent = Holder,
                 })
             )
@@ -4810,7 +4803,7 @@ do
                 BackgroundTransparency = 1,
                 Size = UDim2.fromScale(0, 1),
                 Text = "",
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextTransparency = 0.5,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Parent = Holder,
@@ -4827,7 +4820,7 @@ do
             table.insert(
                 Library.Corners,
                 New("UICorner", {
-                    CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                    CornerRadius = UDim.new(0, Library.CornerRadius),
                     Parent = Checkbox,
                 })
             )
@@ -4924,7 +4917,7 @@ do
         MenuTable = Library:AddContextMenu(Picker, UDim2.fromOffset(62, 0), function()
             return { Picker.AbsoluteSize.X + 1.5, 0.5 }
         end, 1, function(Active: boolean)
-            local Half = UDim.new(0, Library.CornerRadius / 2)
+            local Half = UDim.new(0, Library.CornerRadius)
             local Zero = UDim.new(0, 0)
 
             PickerCorner.TopLeftRadius = Half
@@ -4977,7 +4970,7 @@ do
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, IsForButton and 21 or (TotalModeButtons == 1 and 18 or 19)),
                 Text = Mode,
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextTransparency = 0.5,
                 Parent = MenuTable.Menu,
             })
@@ -4985,9 +4978,9 @@ do
             if Index == 1 and TotalModeButtons == 1 then
                 local Corner = New("UICorner", {
                     TopLeftRadius = UDim.new(0, 0),
-                    TopRightRadius = UDim.new(0, Library.CornerRadius / 2),
+                    TopRightRadius = UDim.new(0, Library.CornerRadius),
                     BottomLeftRadius = UDim.new(0, 0),
-                    BottomRightRadius = UDim.new(0, Library.CornerRadius / 2),
+                    BottomRightRadius = UDim.new(0, Library.CornerRadius),
                     Parent = Button,
                 })
                 table.insert(Library.SpecificCorners, Corner)
@@ -4995,7 +4988,7 @@ do
             elseif Index == 1 then
                 local Corner = New("UICorner", {
                     TopLeftRadius = UDim.new(0, 0),
-                    TopRightRadius = UDim.new(0, Library.CornerRadius / 2),
+                    TopRightRadius = UDim.new(0, Library.CornerRadius),
                     BottomLeftRadius = UDim.new(0, 0),
                     BottomRightRadius = UDim.new(0, 0),
                     Parent = Button,
@@ -5006,8 +4999,8 @@ do
                 local Corner = New("UICorner", {
                     TopLeftRadius = UDim.new(0, 0),
                     TopRightRadius = UDim.new(0, 0),
-                    BottomLeftRadius = UDim.new(0, Library.CornerRadius / 2),
-                    BottomRightRadius = UDim.new(0, Library.CornerRadius / 2),
+                    BottomLeftRadius = UDim.new(0, Library.CornerRadius),
+                    BottomRightRadius = UDim.new(0, Library.CornerRadius),
                     Parent = Button,
                 })
                 table.insert(Library.SpecificCorners, Corner)
@@ -5077,7 +5070,7 @@ do
                 LayoutOrder = TotalModeButtons,
                 Size = UDim2.new(1, 0, 0, IsForButton and 21 or 19),
                 Text = "Remove",
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextTransparency = 0.5,
                 Parent = MenuTable.Menu,
             })
@@ -5085,8 +5078,8 @@ do
             local Corner = New("UICorner", {
                 TopLeftRadius = UDim.new(0, 0),
                 TopRightRadius = UDim.new(0, 0),
-                BottomLeftRadius = UDim.new(0, Library.CornerRadius / 2),
-                BottomRightRadius = UDim.new(0, Library.CornerRadius / 2),
+                BottomLeftRadius = UDim.new(0, Library.CornerRadius),
+                BottomRightRadius = UDim.new(0, Library.CornerRadius),
                 Parent = RemoveButton,
             })
             table.insert(Library.SpecificCorners, Corner)
@@ -5175,33 +5168,18 @@ do
                             SlidingLabel.Position = UDim2.fromOffset(4.5, 0)
                             CancelSlidingTweens()
 
-                            local Duration = math.max(OverflowDistance / 25, 0.35)
-                            local TweenInfo = TweenInfo.new(
-                                Duration,
-                                Enum.EasingStyle.Linear,
-                                Enum.EasingDirection.InOut
-                            )
-
-                            SlideForwardTween = TweenService:Create(SlidingLabel, TweenInfo, {
+                            local transition = Library.KeyPickerTransitionInfo
+                            SlideForwardTween = TweenService:Create(SlidingLabel, transition, {
                                 Position = UDim2.fromOffset(-OverflowDistance, 0),
                             })
 
-                            SlideBackTween = TweenService:Create(SlidingLabel, TweenInfo, {
+                            SlideBackTween = TweenService:Create(SlidingLabel, transition, {
                                 Position = UDim2.fromOffset(4.5, 0),
                             })
 
-                            SlideForwardTween:Play()
-
-                            if SlideForwardConn then
-                                SlideForwardConn:Disconnect()
+                            if Hovering then
+                                SlideForwardTween:Play()
                             end
-
-                            if SlideBackConn then
-                                SlideBackConn:Disconnect()
-                            end
-
-                            SlideForwardConn = SlideForwardTween.Completed:Connect(HandleForwardTween)
-                            SlideBackConn = SlideBackTween.Completed:Connect(HandleBackTween)
                         end
                     else
                         CancelSlidingTweens()
@@ -5247,7 +5225,8 @@ do
                 PickerHoverTween = nil
                 KeyTransitioning = true
 
-                local WipeInfo = Library.KeyPickerTransitionInfo or TweenInfo.new(Style.Normal, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                local WipeInfo = Library.KeyPickerTransitionInfo
+                    or TweenInfo.new(Style.Normal, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                 local WipeOut = TweenService:Create(Picker, WipeInfo, { TextTransparency = 1 })
                 WipeTween = WipeOut
 
@@ -5708,15 +5687,7 @@ do
         function KeyPicker:Destroy()
             KeyPicker.Destroyed = true
 
-            if SlideForwardConn then
-                SlideForwardConn:Disconnect()
-                SlideForwardConn = nil
-            end
-
-            if SlideBackConn then
-                SlideBackConn:Disconnect()
-                SlideBackConn = nil
-            end
+            CancelSlidingTweens()
 
             if KeyPicker.Connections then
                 for _, Connection in KeyPicker.Connections do
@@ -5819,10 +5790,10 @@ do
         })
 
         local ColorPickerCorner = New("UICorner", {
-            TopLeftRadius = UDim.new(0, Library.CornerRadius / 2),
-            TopRightRadius = UDim.new(0, Library.CornerRadius / 2),
-            BottomRightRadius = UDim.new(0, Library.CornerRadius / 2),
-            BottomLeftRadius = UDim.new(0, Library.CornerRadius / 2),
+            TopLeftRadius = UDim.new(0, Library.CornerRadius),
+            TopRightRadius = UDim.new(0, Library.CornerRadius),
+            BottomRightRadius = UDim.new(0, Library.CornerRadius),
+            BottomLeftRadius = UDim.new(0, Library.CornerRadius),
             Parent = Holder,
         }); table.insert(Library.SpecificCorners, ColorPickerCorner)
 
@@ -5839,7 +5810,7 @@ do
         table.insert(
             Library.Corners,
             New("UICorner", {
-                CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                CornerRadius = UDim.new(0, Library.CornerRadius),
                 Parent = HolderTransparency,
             })
         )
@@ -5861,7 +5832,7 @@ do
                 return { 0.5, Holder.AbsoluteSize.Y + 1.5 }
             end,
             1, function(Active: boolean)
-                local Half = UDim.new(0, Library.CornerRadius / 2)
+                local Half = UDim.new(0, Library.CornerRadius)
                 local Zero = UDim.new(0, 0)
 
                 ColorPickerCorner.TopLeftRadius = Half
@@ -5920,8 +5891,8 @@ do
         FooterCorner = New("UICorner", {
             TopLeftRadius = UDim.new(0, 0),
             TopRightRadius = UDim.new(0, 0),
-            BottomLeftRadius = UDim.new(0, Library.CornerRadius / 2),
-            BottomRightRadius = UDim.new(0, Library.CornerRadius / 2),
+            BottomLeftRadius = UDim.new(0, Library.CornerRadius),
+            BottomRightRadius = UDim.new(0, Library.CornerRadius),
             Parent = FooterBackground,
         })
         table.insert(Library.SpecificCorners, FooterCorner)
@@ -5945,7 +5916,7 @@ do
             BackgroundTransparency = 1,
             Size = UDim2.fromScale(1, 1),
             Text = "",
-            TextSize = 14,
+            TextSize = Style.Small,
             TextTransparency = 0.5,
             TextTruncate = Enum.TextTruncate.AtEnd,
             TextXAlignment = Enum.TextXAlignment.Center,
@@ -5968,7 +5939,7 @@ do
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 8),
                 Text = ColorPicker.Title,
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Parent = ContentHolder,
             })
@@ -6024,7 +5995,7 @@ do
             AnchorPoint = Vector2.new(0.5, 0.5),
             BackgroundColor3 = "WhiteColor",
             BorderColor3 = "DarkColor",
-            BorderSizePixel = 1,
+            BorderSizePixel = Style.Stroke,
             Position = UDim2.fromScale(0.5, ColorPicker.Hue),
             Size = UDim2.new(1, 2, 0, 1),
             Parent = HueSelector,
@@ -6059,7 +6030,7 @@ do
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 BackgroundColor3 = "WhiteColor",
                 BorderColor3 = "DarkColor",
-                BorderSizePixel = 1,
+                BorderSizePixel = Style.Stroke,
                 Position = UDim2.fromScale(0.5, ColorPicker.Transparency),
                 Size = UDim2.new(1, 2, 0, 1),
                 Parent = TransparencySelector,
@@ -6201,7 +6172,7 @@ do
             ClearTextOnFocus = false,
             Size = UDim2.fromScale(1, 1),
             Text = "#??????",
-            TextSize = 14,
+            TextSize = Style.Small,
             Parent = InfoHolder,
         })
 
@@ -6213,7 +6184,7 @@ do
         table.insert(
             Library.Corners,
             New("UICorner", {
-                CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                CornerRadius = UDim.new(0, Library.CornerRadius),
                 Parent = HueBox,
             })
         )
@@ -6224,7 +6195,7 @@ do
             ClearTextOnFocus = false,
             Size = UDim2.fromScale(1, 1),
             Text = "?, ?, ?",
-            TextSize = 14,
+            TextSize = Style.Small,
             Parent = InfoHolder,
         })
 
@@ -6236,7 +6207,7 @@ do
         table.insert(
             Library.Corners,
             New("UICorner", {
-                CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                CornerRadius = UDim.new(0, Library.CornerRadius),
                 Parent = RgbBox,
             })
         )
@@ -6246,7 +6217,7 @@ do
         ContextMenu = Library:AddContextMenu(Holder, UDim2.fromOffset(93, 0), function()
             return { Holder.AbsoluteSize.X + 1.5, 0.5 }
         end, 1, function(Active: boolean)
-            local Half = UDim.new(0, Library.CornerRadius / 2)
+            local Half = UDim.new(0, Library.CornerRadius)
             local Zero = UDim.new(0, 0)
 
             ColorPickerCorner.TopLeftRadius = Half
@@ -6271,7 +6242,7 @@ do
                     BackgroundTransparency = 1,
                     Size = UDim2.new(1, 0, 0, 21),
                     Text = Text,
-                    TextSize = 14,
+                    TextSize = Style.Small,
                     Parent = ContextMenu.Menu,
                 })
 
@@ -6338,7 +6309,7 @@ do
             BackgroundColor3 = "MainColor",
             Size = UDim2.fromScale(1, 1),
             Text = "Copy color",
-            TextSize = 14,
+            TextSize = Style.Small,
             Parent = ActionHolder,
         })
         New("UIStroke", {
@@ -6348,7 +6319,7 @@ do
         table.insert(
             Library.Corners,
             New("UICorner", {
-                CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                CornerRadius = UDim.new(0, Library.CornerRadius),
                 Parent = CopyColorButton,
             })
         )
@@ -6357,7 +6328,7 @@ do
             BackgroundColor3 = "MainColor",
             Size = UDim2.fromScale(1, 1),
             Text = "Paste color",
-            TextSize = 14,
+            TextSize = Style.Small,
             Parent = ActionHolder,
         })
         New("UIStroke", {
@@ -6367,7 +6338,7 @@ do
         table.insert(
             Library.Corners,
             New("UICorner", {
-                CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                CornerRadius = UDim.new(0, Library.CornerRadius),
                 Parent = PasteColorButton,
             })
         )
@@ -6747,10 +6718,10 @@ do
         })
 
         local GearCorner = New("UICorner", {
-            TopLeftRadius = UDim.new(0, Library.CornerRadius / 2),
-            TopRightRadius = UDim.new(0, Library.CornerRadius / 2),
-            BottomRightRadius = UDim.new(0, Library.CornerRadius / 2),
-            BottomLeftRadius = UDim.new(0, Library.CornerRadius / 2),
+            TopLeftRadius = UDim.new(0, Library.CornerRadius),
+            TopRightRadius = UDim.new(0, Library.CornerRadius),
+            BottomRightRadius = UDim.new(0, Library.CornerRadius),
+            BottomLeftRadius = UDim.new(0, Library.CornerRadius),
             Parent = Gear,
         }); table.insert(Library.SpecificCorners, GearCorner)
 
@@ -6807,7 +6778,7 @@ do
         local SettingsMenu; SettingsMenu = Library:AddContextMenu(Gear, GetMenuSize, function()
             return { 0.5, Gear.AbsoluteSize.Y + 1.5 }
         end, 1, function(Active: boolean)
-            local Half = UDim.new(0, Library.CornerRadius / 2)
+            local Half = UDim.new(0, Library.CornerRadius)
             local Zero = UDim.new(0, 0)
 
             GearCorner.TopLeftRadius = Half
@@ -7033,7 +7004,7 @@ do
                 BackgroundTransparency = 1,
                 Size = UDim2.fromScale(1, 1),
                 Text = Text,
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextColor3 = "SecondaryColor",
                 TextXAlignment = Enum.TextXAlignment.Center,
                 Parent = InnerHolder,
@@ -7418,7 +7389,7 @@ do
             table.insert(
                 Library.Corners,
                 New("UICorner", {
-                    CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                    CornerRadius = UDim.new(0, Library.CornerRadius),
                     Parent = Base,
                 })
             )
@@ -7451,7 +7422,7 @@ do
                 LayoutOrder = 1,
                 Size = UDim2.fromOffset(0, 16),
                 Text = Button.Text,
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextTransparency = Button.Disabled and 0.8 or 0.4,
                 Visible = Button.Text ~= "",
                 Parent = Content,
@@ -7864,7 +7835,7 @@ do
             Position = UDim2.fromOffset(26, 0),
             Size = UDim2.new(1, -26, 1, 0),
             Text = Toggle.Text,
-            TextSize = 14,
+            TextSize = Style.Small,
             TextTransparency = 0.4,
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = Button,
@@ -7887,7 +7858,7 @@ do
         table.insert(
             Library.Corners,
             New("UICorner", {
-                CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                CornerRadius = UDim.new(0, Library.CornerRadius),
                 Parent = Checkbox,
             })
         )
@@ -7921,7 +7892,10 @@ do
             Library.Registry[Label].TextColor3 = ink
             if Toggle.Disabled then
                 Label.TextTransparency = 0
-                SetIconProperties(CheckImage, { ImageColor3 = "DisabledColor", ImageTransparency = Toggle.Value and 0 or 1 })
+                SetIconProperties(
+                    CheckImage,
+                    { ImageColor3 = "DisabledColor", ImageTransparency = Toggle.Value and 0 or 1 }
+                )
 
                 Checkbox.BackgroundColor3 = Library.Scheme.BackgroundColor
                 Library.Registry[Checkbox].BackgroundColor3 = "BackgroundColor"
@@ -8121,7 +8095,7 @@ do
             BackgroundTransparency = 1,
             Size = UDim2.new(1, -38, 1, 0),
             Text = Toggle.Text,
-            TextSize = 14,
+            TextSize = Style.Small,
             TextTransparency = 0.4,
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = Button,
@@ -8405,7 +8379,7 @@ do
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 14),
             Text = Input.Text,
-            TextSize = 14,
+            TextSize = Style.Small,
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = Holder,
         })
@@ -8441,7 +8415,7 @@ do
         table.insert(
             Library.Corners,
             New("UICorner", {
-                CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                CornerRadius = UDim.new(0, Library.CornerRadius),
                 Parent = Box,
             })
         )
@@ -8683,7 +8657,7 @@ do
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 14),
                 Text = Slider.Text,
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Parent = Holder,
             })
@@ -8709,7 +8683,7 @@ do
             BackgroundTransparency = 1,
             Size = UDim2.fromScale(1, 1),
             Text = "",
-            TextSize = 14,
+            TextSize = Style.Small,
             ZIndex = Bar.ZIndex + 2,
             Parent = Bar,
         })
@@ -8727,7 +8701,7 @@ do
                 BackgroundTransparency = 1,
                 Size = UDim2.fromScale(1, 1),
                 Text = "",
-                TextSize = 14,
+                TextSize = Style.Small,
                 ZIndex = Bar.ZIndex + 3,
                 Visible = false,
                 ClearTextOnFocus = false,
@@ -8753,7 +8727,7 @@ do
         table.insert(
             Library.Corners,
             New("UICorner", {
-                CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                CornerRadius = UDim.new(0, Library.CornerRadius),
                 Parent = Bar,
             })
         )
@@ -8761,7 +8735,7 @@ do
         table.insert(
             Library.Corners,
             New("UICorner", {
-                CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                CornerRadius = UDim.new(0, Library.CornerRadius),
                 Parent = Fill,
             })
         )
@@ -9120,7 +9094,7 @@ do
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 14),
             Text = Dropdown.Text,
-            TextSize = 14,
+            TextSize = Style.Small,
             TextXAlignment = Enum.TextXAlignment.Left,
             Visible = not not Info.Text,
             ZIndex = 3,
@@ -9150,10 +9124,10 @@ do
         })
 
         local DropdownCorner = New("UICorner", {
-            TopLeftRadius = UDim.new(0, Library.CornerRadius / 2),
-            TopRightRadius = UDim.new(0, Library.CornerRadius / 2),
-            BottomRightRadius = UDim.new(0, Library.CornerRadius / 2),
-            BottomLeftRadius = UDim.new(0, Library.CornerRadius / 2),
+            TopLeftRadius = UDim.new(0, Library.CornerRadius),
+            TopRightRadius = UDim.new(0, Library.CornerRadius),
+            BottomRightRadius = UDim.new(0, Library.CornerRadius),
+            BottomLeftRadius = UDim.new(0, Library.CornerRadius),
             Parent = DisplayContainer,
         }); table.insert(Library.SpecificCorners, DropdownCorner)
 
@@ -9171,7 +9145,7 @@ do
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 21),
             Text = "---",
-            TextSize = 14,
+            TextSize = Style.Small,
             TextXAlignment = Enum.TextXAlignment.Left,
             ZIndex = 2,
             Parent = DisplayContainer,
@@ -9193,7 +9167,7 @@ do
                 PlaceholderText = "Search...",
                 Position = UDim2.fromOffset(-8, 0),
                 Size = UDim2.new(1, -12, 1, 0),
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Visible = false,
                 Parent = DisplayButton,
@@ -9276,7 +9250,7 @@ do
                     SearchBox.Visible = Active
                 end
 
-                local Half = UDim.new(0, Library.CornerRadius / 2)
+                local Half = UDim.new(0, Library.CornerRadius)
                 local Zero = UDim.new(0, 0)
 
                 DropdownCorner.TopLeftRadius = Half
@@ -9298,7 +9272,16 @@ do
         )
         Dropdown.Menu = MenuTable
 
-        local ItemHeight = 21
+        local ItemHeight = Style.Grid * 6
+        local emptyRow = New("TextLabel", {
+            BackgroundTransparency = 1,
+            TextColor3 = "SecondaryColor",
+            TextSize = Style.Small,
+            Text = "—",
+            Size = UDim2.new(1, 0, 0, ItemHeight),
+            Visible = false,
+            Parent = MenuTable.Menu,
+        })
         local PoolSize = math.max(1, Info.MaxVisibleDropdownItems + 2)
         local Pool = {}
         local FilteredEntries = {}
@@ -9334,7 +9317,8 @@ do
 
         function Dropdown:RecalculateListSize(Count)
             local ItemCount = Count or #FilteredEntries
-            local Y = math.clamp(ItemCount * ItemHeight, 0, Info.MaxVisibleDropdownItems * ItemHeight)
+            emptyRow.Visible = ItemCount == 0
+            local Y = math.max(ItemHeight, math.min(ItemCount, Info.MaxVisibleDropdownItems) * ItemHeight)
 
             MenuTable.Menu.CanvasSize = UDim2.fromOffset(0, ItemCount * ItemHeight)
             MenuTable.Menu.ScrollBarThickness = ItemCount * ItemHeight > Y and 2 or 0
@@ -9395,7 +9379,7 @@ do
                 end
             end
 
-            local PlainStr = Str:gsub("<[^>]*>", "")
+            local PlainStr: string = Str:gsub("<[^>]*>", "")
             if utf8.len(PlainStr) and utf8.len(PlainStr) > 25 then
                 Str = PlainStr:sub(1, utf8.offset(PlainStr, 23) - 1) .. "..."
             end
@@ -9586,8 +9570,8 @@ do
                 Row.Container.Position = UDim2.fromOffset(0, (DataIndex - 1) * ItemHeight)
 
                 local IsLast = DataIndex == Total
-                Row.Corner.BottomRightRadius = IsLast and UDim.new(0, Library.CornerRadius / 2) or UDim.new(0, 0)
-                Row.Corner.BottomLeftRadius = IsLast and UDim.new(0, Library.CornerRadius / 2) or UDim.new(0, 0)
+                Row.Corner.BottomRightRadius = IsLast and UDim.new(0, Library.CornerRadius) or UDim.new(0, 0)
+                Row.Corner.BottomLeftRadius = IsLast and UDim.new(0, Library.CornerRadius) or UDim.new(0, 0)
 
                 Row.Button.Text = Entry.FormattedValue
                 Row.Button.TextXAlignment = Entry.IsDivider and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
@@ -9760,7 +9744,7 @@ do
                 Size = UDim2.new(1, 0, 0, ItemHeight),
                 RichText = true,
                 Text = "",
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextTransparency = 0.5,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Parent = Container,
@@ -9774,7 +9758,7 @@ do
             local LeftLine = New("Frame", {
                 BackgroundColor3 = "MainColor",
                 BorderColor3 = "OutlineColor",
-                BorderSizePixel = 1,
+                BorderSizePixel = Style.Stroke,
                 Position = UDim2.fromOffset(7, (ItemHeight - 1) / 2 - 1),
                 Visible = false,
                 Parent = Container,
@@ -9784,7 +9768,7 @@ do
                 AnchorPoint = Vector2.new(1, 0),
                 BackgroundColor3 = "MainColor",
                 BorderColor3 = "OutlineColor",
-                BorderSizePixel = 1,
+                BorderSizePixel = Style.Stroke,
                 Position = UDim2.new(1, -7, 0, (ItemHeight - 1) / 2 - 1),
                 Visible = false,
                 Parent = Container,
@@ -10371,7 +10355,7 @@ do
             "Camera must be a valid Camera instance."
         )
 
-        local function GetModelSize(model)
+        local function GetModelSize(model): Vector3
             if model:IsA("BasePart") then
                 return model.Size
             end
@@ -10380,7 +10364,7 @@ do
         end
 
         local function FocusCamera()
-            local ModelSize = GetModelSize(Viewport.Object)
+            local ModelSize: Vector3 = GetModelSize(Viewport.Object)
             local MaxExtent = math.max(ModelSize.X, ModelSize.Y, ModelSize.Z)
             local CameraDistance = MaxExtent * 2
             local ModelPosition = (Viewport.Object :: PVInstance):GetPivot().Position
@@ -10422,7 +10406,7 @@ do
             AnchorPoint = Vector2.new(0, 1),
             BackgroundColor3 = "MainColor",
             BorderColor3 = "OutlineColor",
-            BorderSizePixel = 1,
+            BorderSizePixel = Style.Stroke,
             Position = UDim2.fromScale(0, 1),
             Size = UDim2.fromScale(1, 1),
             Parent = Holder,
@@ -10736,7 +10720,7 @@ do
         table.insert(
             Library.Corners,
             New("UICorner", {
-                CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                CornerRadius = UDim.new(0, Library.CornerRadius),
                 Parent = Box,
             })
         )
@@ -10892,7 +10876,7 @@ do
             AnchorPoint = Vector2.new(0, 1),
             BackgroundColor3 = "MainColor",
             BorderColor3 = "OutlineColor",
-            BorderSizePixel = 1,
+            BorderSizePixel = Style.Stroke,
             Position = UDim2.fromScale(0, 1),
             Size = UDim2.fromScale(1, 1),
             Parent = Holder,
@@ -11686,7 +11670,7 @@ function Library:Notify(...)
             Size = UDim2.fromScale(0, 0),
             Text = Data.Title,
             TextColor3 = Data.TitleColor or "FontColor",
-            TextSize = 15,
+            TextSize = Style.Caption,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextYAlignment = Enum.TextYAlignment.Center,
             TextWrapped = true,
@@ -11701,7 +11685,7 @@ function Library:Notify(...)
             Size = UDim2.fromScale(0, 0),
             Text = Data.Description,
             TextColor3 = Data.DescriptionColor or "SecondaryColor",
-            TextSize = 14,
+            TextSize = Style.Small,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextWrapped = true,
             Parent = TextContainer,
@@ -12081,7 +12065,7 @@ function Library:CreateWindow(WindowInfo)
                         Option.Text or tostring(Idx),
                         Option.Mode or "Toggle"
                     ),
-                    TextSize = 14,
+                    TextSize = Style.Small,
                     TextTransparency = Visible and 0 or 0.5,
                     Parent = Holder,
                 })
@@ -12096,7 +12080,7 @@ function Library:CreateWindow(WindowInfo)
                 table.insert(
                     Library.Corners,
                     New("UICorner", {
-                        CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                        CornerRadius = UDim.new(0, Library.CornerRadius),
                         Parent = Checkbox,
                     })
                 )
@@ -12362,7 +12346,7 @@ function Library:CreateWindow(WindowInfo)
             BackgroundTransparency = 1,
             Size = UDim2.fromOffset(0, 0),
             Text = WindowInfo.Title,
-            TextSize = 20,
+            TextSize = Style.WindowTitle,
             TextTruncate = Enum.TextTruncate.AtEnd,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextYAlignment = WindowInfo.Subtitle ~= "" and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
@@ -12391,7 +12375,8 @@ function Library:CreateWindow(WindowInfo)
 
             local MaxWidth = math.max(0, (TitleHolder.AbsoluteSize.X / Library.DPIScale) - IconWidth - 12)
             local NaturalWidth = Library:GetTextBounds(WindowTitle.Text, Library.Scheme.Font, WindowTitle.TextSize)
-            WindowTitle.Size = if subtitleLabel then UDim2.fromOffset(MaxWidth, Style.Grid * 9)
+            WindowTitle.Size = if subtitleLabel
+                then UDim2.fromOffset(MaxWidth, Style.Grid * 9)
                 else UDim2.new(0, math.min(NaturalWidth, MaxWidth), 1, 0)
         end
         RefreshWindowTitleSize()
@@ -12445,7 +12430,7 @@ function Library:CreateWindow(WindowInfo)
             Size = UDim2.fromScale(1, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             Text = "",
-            TextSize = 14,
+            TextSize = Style.Small,
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = CurrentTabInfo,
         })
@@ -12456,7 +12441,7 @@ function Library:CreateWindow(WindowInfo)
             AutomaticSize = Enum.AutomaticSize.Y,
             Text = "",
             TextWrapped = true,
-            TextSize = 14,
+            TextSize = Style.Small,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTransparency = 0.5,
             Parent = CurrentTabInfo,
@@ -12578,7 +12563,7 @@ function Library:CreateWindow(WindowInfo)
             BackgroundTransparency = 1,
             Size = UDim2.fromScale(1, 1),
             Text = WindowInfo.Footer,
-            TextSize = 14,
+            TextSize = Style.Small,
             TextColor3 = "SecondaryColor",
             FontFace = "Mono",
             Parent = BottomBar,
@@ -12808,23 +12793,16 @@ function Library:CreateWindow(WindowInfo)
         assert(typeof(Radius) == "number", "Expected number for Radius got: " .. typeof(Radius))
         Radius = math.min(Radius, 20)
 
-        local RadiusHalf = UDim.new(0, Radius / 2)
         local RadiusUDim = UDim.new(0, Radius)
-        local HalfCurrent = Library.CornerRadius / 2
-
         for _, UICorner in Library.Corners do
-            if math.abs(UICorner.CornerRadius.Offset - HalfCurrent) < 0.001 then
-                UICorner.CornerRadius = RadiusHalf
-            else
-                UICorner.CornerRadius = RadiusUDim
-            end
+            UICorner.CornerRadius = RadiusUDim
         end
 
         for _, UICorner in Library.SpecificCorners do
-            SetUICorner(UICorner, "TopRightRadius", RadiusHalf)
-            SetUICorner(UICorner, "TopLeftRadius", RadiusHalf)
-            SetUICorner(UICorner, "BottomRightRadius", RadiusHalf)
-            SetUICorner(UICorner, "BottomLeftRadius", RadiusHalf)
+            SetUICorner(UICorner, "TopRightRadius", RadiusUDim)
+            SetUICorner(UICorner, "TopLeftRadius", RadiusUDim)
+            SetUICorner(UICorner, "BottomRightRadius", RadiusUDim)
+            SetUICorner(UICorner, "BottomLeftRadius", RadiusUDim)
         end
 
         Library.CornerRadius = Radius
@@ -13051,7 +13029,7 @@ function Library:CreateWindow(WindowInfo)
             table.insert(
                 Library.Corners,
                 New("UICorner", {
-                    CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                    CornerRadius = UDim.new(0, Library.CornerRadius),
                     Parent = TabButton,
                 })
             )
@@ -13096,7 +13074,7 @@ function Library:CreateWindow(WindowInfo)
                 LayoutOrder = 2,
                 Size = UDim2.fromOffset(0, 16),
                 Text = Name,
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextTransparency = 0.5,
                 Parent = TabButton,
             })
@@ -13147,7 +13125,7 @@ function Library:CreateWindow(WindowInfo)
                 Position = UDim2.fromOffset(30, 0),
                 Size = UDim2.new(1, -30, 1, 0),
                 Text = Name,
-                TextSize = 16,
+                TextSize = Style.Heading,
                 TextTransparency = 0.5,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Visible = not IsCompact,
@@ -13401,7 +13379,7 @@ function Library:CreateWindow(WindowInfo)
                 Size = UDim2.new(1, -4, 0, 14),
                 Text = "",
                 TextColor3 = Library.Scheme.AccentColor,
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Parent = WarningBoxScrollingFrame,
             })
@@ -13428,7 +13406,7 @@ function Library:CreateWindow(WindowInfo)
                 Position = UDim2.fromOffset(0, 16),
                 Size = UDim2.new(1, -4, 0, 0),
                 Text = "",
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextWrapped = true,
                 Parent = WarningBoxScrollingFrame,
                 TextXAlignment = Enum.TextXAlignment.Left,
@@ -13688,7 +13666,7 @@ function Library:CreateWindow(WindowInfo)
                         BackgroundTransparency = 1,
                         Size = UDim2.fromOffset(0, 16),
                         Text = Name,
-                        TextSize = 15,
+                        TextSize = Style.Caption,
                         TextTransparency = 0.5,
                         Parent = ButtonContent,
                     })
@@ -14021,7 +13999,12 @@ function Library:CreateWindow(WindowInfo)
                 })
 
                 if WindowInfo.CornerMarks then
-                    for _, size in { UDim2.fromOffset(Style.Grid * 2, Style.Stroke), UDim2.fromOffset(Style.Stroke, Style.Grid * 2) } do
+                    for _, size in
+                        {
+                            UDim2.fromOffset(Style.Grid * 2, Style.Stroke),
+                            UDim2.fromOffset(Style.Stroke, Style.Grid * 2),
+                        }
+                    do
                         New("Frame", {
                             BackgroundColor3 = "AccentColor",
                             Position = UDim2.fromOffset(-Style.Grid, -Style.Grid),
@@ -14065,7 +14048,7 @@ function Library:CreateWindow(WindowInfo)
                     BackgroundTransparency = 1,
                     Size = UDim2.fromScale(1, 0),
                     Text = Info.Name,
-                    TextSize = 15,
+                    TextSize = Style.Caption,
                     TextWrapped = true,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Parent = TextsFrame,
@@ -14080,7 +14063,7 @@ function Library:CreateWindow(WindowInfo)
                     BackgroundTransparency = 1,
                     Size = UDim2.fromScale(1, 0),
                     Text = Info.Description or "",
-                    TextSize = 14,
+                    TextSize = Style.Small,
                     TextColor3 = "SecondaryColor",
                     TextWrapped = true,
                     TextXAlignment = Enum.TextXAlignment.Left,
@@ -14237,7 +14220,8 @@ function Library:CreateWindow(WindowInfo)
 
                 GroupboxContainer.Visible = not Collapsed
                 if Library.Animations and Library.Animations.Groupbox then
-                    local TweenInfo = Library.GroupboxTweenInfo or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                    local TweenInfo = Library.GroupboxTweenInfo
+                        or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
                     local Tween = TweenService:Create(GroupboxCollapseArrow, TweenInfo, { Rotation = TargetRotation })
                     CollapseArrowTween = Tween
 
@@ -14790,7 +14774,7 @@ function Library:CreateWindow(WindowInfo)
                 Position = UDim2.fromOffset(30, 0),
                 Size = UDim2.new(1, -30, 1, 0),
                 Text = Name,
-                TextSize = 16,
+                TextSize = Style.Heading,
                 TextTransparency = 0.5,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Visible = not IsCompact,
@@ -14865,7 +14849,7 @@ function Library:CreateWindow(WindowInfo)
                 BackgroundColor3 = "MainColor",
                 PlaceholderText = "Key",
                 Size = UDim2.new(1, -71, 1, 0),
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Parent = Holder,
             })
@@ -14881,7 +14865,7 @@ function Library:CreateWindow(WindowInfo)
             table.insert(
                 Library.Corners,
                 New("UICorner", {
-                    CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                    CornerRadius = UDim.new(0, Library.CornerRadius),
                     Parent = Box,
                 })
             )
@@ -14906,7 +14890,7 @@ function Library:CreateWindow(WindowInfo)
                 Position = UDim2.fromScale(1, 0),
                 Size = UDim2.new(0, 63, 1, 0),
                 Text = "Execute",
-                TextSize = 14,
+                TextSize = Style.Small,
                 TextTransparency = 0.4,
                 Parent = Holder,
             })
@@ -14917,7 +14901,7 @@ function Library:CreateWindow(WindowInfo)
             table.insert(
                 Library.Corners,
                 New("UICorner", {
-                    CornerRadius = UDim.new(0, Library.CornerRadius / 2),
+                    CornerRadius = UDim.new(0, Library.CornerRadius),
                     Parent = Button,
                 })
             )
@@ -15183,7 +15167,7 @@ function Library:CreateWindow(WindowInfo)
                 Position = UDim2.fromOffset(30, 0),
                 Size = UDim2.new(1, -30, 1, 0),
                 Text = Name,
-                TextSize = 16,
+                TextSize = Style.Heading,
                 TextTransparency = 0.5,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Visible = not IsCompact,
@@ -15528,7 +15512,7 @@ function Library:CreateWindow(WindowInfo)
             Size = UDim2.new(1, 0, 0, 18),
             AutomaticSize = Enum.AutomaticSize.Y,
             Text = Info.Title,
-            TextSize = 18,
+            TextSize = Style.DialogTitle,
             TextColor3 = Info.TitleColor or "FontColor",
             TextXAlignment = Enum.TextXAlignment.Left,
             LayoutOrder = 2,
@@ -15541,7 +15525,7 @@ function Library:CreateWindow(WindowInfo)
             Size = UDim2.new(1, 0, 0, 14),
             AutomaticSize = Enum.AutomaticSize.Y,
             Text = Info.Description,
-            TextSize = 14,
+            TextSize = Style.Small,
             TextTransparency = 0,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextColor3 = Info.DescriptionColor or "SecondaryColor",
@@ -15773,7 +15757,7 @@ function Library:CreateWindow(WindowInfo)
                 Text = ButtonInfo.Title or ButtonIdx,
                 TextColor3 = TextColor,
                 TextTransparency = WaitTime > 0 and 0.5 or 0,
-                TextSize = 14,
+                TextSize = Style.Small,
                 ZIndex = 2,
                 Parent = TextBtn,
             })
@@ -15821,7 +15805,7 @@ function Library:CreateWindow(WindowInfo)
             TextBtn.MouseEnter:Connect(function()
                 if not IsActive then return end
                 TweenService:Create(TextBtn, Library.TweenInfo, {
-                    BackgroundColor3 = Variant == "Primary" and Library.Scheme.FontColor or Library.Scheme.HoverColor
+                    BackgroundColor3 = Library.Scheme[BtnColor],
                 }):Play()
             end)
             TextBtn.MouseLeave:Connect(function()
@@ -16296,7 +16280,7 @@ function Library:CreateLoading(LoadingInfo)
         BackgroundTransparency = 1,
         Size = UDim2.new(0, LoadingTitleWidth, 1, 0),
         Text = LoadingInfo.Title,
-        TextSize = 20,
+        TextSize = Style.WindowTitle,
         TextTruncate = Enum.TextTruncate.AtEnd,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextYAlignment = Enum.TextYAlignment.Center,
@@ -16356,7 +16340,7 @@ function Library:CreateLoading(LoadingInfo)
         AutomaticSize = Loading.AutoResizeHeight and Enum.AutomaticSize.Y or Enum.AutomaticSize.XY,
         Size = Loading.AutoResizeHeight and UDim2.new(1, -60, 0, 0) or UDim2.fromOffset(0, 0),
         Text = "",
-        TextSize = 18,
+        TextSize = Style.DialogTitle,
         TextWrapped = Loading.AutoResizeHeight,
         Parent = InnerContent,
     })
@@ -16366,7 +16350,7 @@ function Library:CreateLoading(LoadingInfo)
         AutomaticSize = Loading.AutoResizeHeight and Enum.AutomaticSize.Y or Enum.AutomaticSize.XY,
         Size = Loading.AutoResizeHeight and UDim2.new(1, -60, 0, 0) or UDim2.fromOffset(0, 0),
         Text = "",
-        TextSize = 14,
+        TextSize = Style.Small,
         TextTransparency = 0.5,
         TextWrapped = Loading.AutoResizeHeight,
         Parent = InnerContent,
@@ -16379,7 +16363,10 @@ function Library:CreateLoading(LoadingInfo)
         Parent = InnerContent,
     })
     Library:AddOutline(SliderBar)
-    table.insert(Library.Corners, New("UICorner", { CornerRadius = UDim.new(0, Library.CornerRadius / 2), Parent = SliderBar }))
+    table.insert(
+        Library.Corners,
+        New("UICorner", { CornerRadius = UDim.new(0, Library.CornerRadius), Parent = SliderBar })
+    )
 
     local SliderFill = New("Frame", {
         BackgroundColor3 = "AccentColor",
@@ -16387,13 +16374,16 @@ function Library:CreateLoading(LoadingInfo)
         Size = UDim2.fromScale(0, 1),
         Parent = SliderBar,
     })
-    table.insert(Library.Corners, New("UICorner", { CornerRadius = UDim.new(0, Library.CornerRadius / 2), Parent = SliderFill }))
+    table.insert(
+        Library.Corners,
+        New("UICorner", { CornerRadius = UDim.new(0, Library.CornerRadius), Parent = SliderFill })
+    )
 
     local ProgressLabel = New("TextLabel", {
         BackgroundTransparency = 1,
         Size = UDim2.fromScale(1, 1),
         Text = "",
-        TextSize = 14,
+        TextSize = Style.Small,
         ZIndex = 2,
         Parent = SliderBar,
     })
@@ -16470,7 +16460,7 @@ function Library:CreateLoading(LoadingInfo)
         Size = UDim2.new(1, -30, 0, 18),
         Text = "Error",
         TextColor3 = "RedColor",
-        TextSize = 18,
+        TextSize = Style.DialogTitle,
         TextXAlignment = Enum.TextXAlignment.Left,
         Parent = ErrorFrame,
     })
@@ -16480,7 +16470,7 @@ function Library:CreateLoading(LoadingInfo)
         Position = UDim2.fromOffset(15, 39),
         Size = UDim2.new(1, -30, 1, -90),
         Text = "Error Message",
-        TextSize = 14,
+        TextSize = Style.Small,
         TextTransparency = 0.2,
         TextWrapped = true,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -16763,7 +16753,7 @@ function Library:CreateLoading(LoadingInfo)
                 Size = UDim2.fromScale(1, 1),
                 Text = ButtonInfo.Title or Idx,
                 TextColor3 = TextColor,
-                TextSize = 14,
+                TextSize = Style.Small,
                 Parent = TextBtn,
             })
 
@@ -16779,7 +16769,7 @@ function Library:CreateLoading(LoadingInfo)
             end)
             TextBtn.MouseLeave:Connect(function()
                 TweenService:Create(TextBtn, Library.TweenInfo, {
-                    BackgroundColor3 = Library.Scheme[BtnColor]
+                    BackgroundColor3 = Library.Scheme[BtnColor],
                 }):Play()
             end)
 

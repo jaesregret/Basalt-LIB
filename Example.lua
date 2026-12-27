@@ -2,10 +2,22 @@
 -- example script by https://github.com/mstudio45/LinoriaLib/blob/main/Example.lua and modified by deivid
 -- You can suggest changes with a pull request or something
 
-local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
-local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
-local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
-local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+-- Leave empty for sibling ModuleScripts. When published, use the raw root with a trailing slash.
+local repo = "" -- https://raw.githubusercontent.com/OWNER/Basalt/main/
+local function loadModule(path, name)
+    if repo == "" then
+        local folder = if path == "" then script.Parent else script.Parent.addons
+        return require(folder[name])
+    end
+    return loadstring(game:HttpGet(repo .. path .. name .. ".lua"))(repo)
+end
+
+local Library = loadModule("", "Library")
+local ThemeManager = loadModule("addons/", "ThemeManager")
+local SaveManager = loadModule("addons/", "SaveManager")
+local Loading = Library:CreateLoading({ Title = "Basalt", TotalSteps = 3 })
+Loading:SetMessage("Interface")
+Loading:SetCurrentStep(1)
 
 local Options = Library.Options
 local Toggles = Library.Toggles
@@ -24,9 +36,16 @@ local Window = Library:CreateWindow({
 	-- Position and Size are also valid options here
 	-- but you do not need to define them unless you are changing them :)
 
-	Title = "mspaint",
-	Footer = "version: example",
-	Icon = 95816097006870,
+	Title = "Basalt",
+    Subtitle = "Instrument panel",
+    ShowLogo = true,
+    Pattern = "Grid", -- "Dots", "Hatch" or "None"
+    CornerMarks = true,
+    ActiveMarker = true,
+    TabButtonsStyle = { Indicator = true },
+    Animations = { TabSwitch = true, Dropdown = true, Groupbox = true, KeyPicker = true, ColorPicker = true },
+	Footer = "Basalt  /  0.1.0",
+	Center = true,
 	NotifySide = "Right",
 	ShowCustomCursor = true,
 })
@@ -101,7 +120,7 @@ LeftGroupBox:AddToggle("MyToggle", {
 	end,
 })
 	:AddColorPicker("ColorPicker1", {
-		Default = Color3.new(1, 0, 0),
+		Default = Library.Scheme.AccentColor,
 		Title = "Some color1", -- Optional. Allows you to have a custom color picker title (when you open it)
 		Transparency = 0, -- Optional. Enables transparency changing for this color picker (leave as nil to disable)
 
@@ -110,7 +129,7 @@ LeftGroupBox:AddToggle("MyToggle", {
 		end,
 	})
 	:AddColorPicker("ColorPicker2", {
-		Default = Color3.new(0, 1, 0),
+		Default = Library.Scheme.SecondaryColor,
 		Title = "Some color2",
 
 		Callback = function(Value)
@@ -579,7 +598,7 @@ DropdownGroupBox:AddDropdown("MyTeamDropdown", {
 -- You can also ColorPicker & KeyPicker to a Toggle as well
 
 LeftGroupBox:AddLabel("Color"):AddColorPicker("ColorPicker", {
-	Default = Color3.new(0, 1, 0), -- Bright green
+	Default = Library.Scheme.SecondaryColor,
 	Title = "Some color", -- Optional. Allows you to have a custom color picker title (when you open it)
 	Transparency = 0, -- Optional. Enables transparency changing for this color picker (leave as nil to disable)
 
@@ -593,7 +612,7 @@ Options.ColorPicker:OnChanged(function()
 	print("Transparency changed!", Options.ColorPicker.Transparency)
 end)
 
-Options.ColorPicker:SetValueRGB(Color3.fromRGB(0, 255, 140))
+Options.ColorPicker:SetValueRGB(Library.Scheme.FontColor)
 
 -- Label:AddKeyPicker
 -- Arguments: Idx, Info
@@ -716,7 +735,62 @@ end)
 
 -- DraggableLabel
 
-Library:AddDraggableLabel("This is a Draggable Label")
+Loading:SetCurrentStep(2)
+Loading:SetMessage("Components")
+local Panel = Window:AddTab("Panel", "sliders")
+local Signals = Panel:AddLeftGroupbox("Signals")
+Signals:AddDivider("Notifications")
+for _, kind in { "Info", "Success", "Warning", "Error" } do
+    Signals:AddButton({
+        Text = kind,
+        Func = function()
+            Library:Notify({ Kind = kind, Title = kind, Description = "Panel / 04", Time = 4, Closable = true })
+        end,
+    })
+end
+Signals:AddDivider("Overlay")
+Signals:AddButton({
+    Text = "Dialog",
+    Func = function()
+        Window:AddDialog("Preview", {
+            Title = "Preview",
+            Description = "Check the active theme and button states.",
+            FooterButtons = {
+                Back = { Title = "Back", Variant = "Secondary", Order = 1 },
+                Close = { Title = "Close", Variant = "Primary", Order = 2 },
+            },
+        })
+    end,
+})
+local telemetry = Signals:AddToggle("Telemetry", {
+    Text = "Watermark",
+    Default = true,
+    Callback = function(visible)
+        Library:SetWatermarkVisibility(visible)
+    end,
+})
+Library:SetWatermarkVisibility(true)
+local detail = Signals:AddDependencyBox()
+detail:AddLabel("FPS   /   ping   /   clock")
+detail:SetupDependencies({ { telemetry, true } })
+local Samples = Panel:AddRightGroupbox("Samples")
+Samples:AddDropdown("Empty", { Text = "Empty list", Values = {}, AllowNull = true })
+Samples:AddInput("ReadOnly", { Text = "Disabled", Default = "0.1.0", Disabled = true })
+Samples:AddImage(
+    "CheckSample",
+    { Image = "rbxassetid://97682394690683", Height = 32, Color = Library.Scheme.AccentColor }
+)
+local sample = Instance.new("Frame")
+sample.BackgroundColor3 = Library.Scheme.OutlineColor
+sample.BorderSizePixel = 0
+sample.Size = UDim2.fromScale(1, 1)
+Samples:AddUIPassthrough("Rule", { Instance = sample, Height = Library.Style.Stroke })
+local block = Instance.new("Part")
+block.Color = Library.Scheme.AccentColor
+block.Anchored = true
+Samples:AddViewport("Block", { Object = block, Height = 96, Clone = false, Interactive = true })
+-- For an authorized video, supply its asset ID here.
+-- Samples:AddVideo("PreviewVideo", { Video = "rbxassetid://ID", Height = 96, Playing = false })
 
 -- UI Settings
 local MenuGroup = Tabs["UI Settings"]:AddGroupbox({
@@ -817,20 +891,27 @@ SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
 -- use case for doing it this way:
 -- a script hub could have themes in a global folder
 -- and game configs in a separate folder per game
-ThemeManager:SetFolder("MyScriptHub")
-SaveManager:SetFolder("MyScriptHub/specific-game")
-SaveManager:SetSubFolder("specific-place") -- if the game has multiple places inside of it (for example: DOORS)
--- you can use this to save configs for those places separately
--- The path in this script would be: MyScriptHub/specific-game/settings/specific-place
--- [ This is optional ]
+if isfolder and makefolder and isfile then
+    ThemeManager:SetFolder("Basalt")
+    SaveManager:SetFolder("Basalt/Example")
+    SaveManager:BuildConfigSection(Tabs["UI Settings"])
+    ThemeManager:ApplyToTab(Tabs["UI Settings"])
+    SaveManager:LoadAutoloadConfig()
+else
+    local names = {}
+    for name in ThemeManager.BuiltInThemes do
+        table.insert(names, name)
+    end
+    table.sort(names)
+    MenuGroup:AddDropdown("Themes", {
+        Text = "Theme",
+        Values = names,
+        Default = "Default",
+        Callback = function(name)
+            ThemeManager:ApplyThemeData(ThemeManager.BuiltInThemes[name][2])
+        end,
+    })
+end
 
--- Builds our config menu on the right side of our tab
-SaveManager:BuildConfigSection(Tabs["UI Settings"])
-
--- Builds our theme menu (with plenty of built in themes) on the left side
--- NOTE: you can also call ThemeManager:ApplyToGroupbox to add it to a specific groupbox
-ThemeManager:ApplyToTab(Tabs["UI Settings"])
-
--- You can use the SaveManager:LoadAutoloadConfig() to load a config
--- which has been marked to be one that auto loads!
-SaveManager:LoadAutoloadConfig()
+Loading:SetCurrentStep(3)
+Loading:Continue()

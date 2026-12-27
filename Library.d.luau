@@ -1,9 +1,15 @@
 --!strict
--- Last updated: 29.10.2026
--- Luau type definitions for the Obsidian UI Library
+-- Basalt 0.1.0, based on the Obsidian UI Library
 
 --// Helper & Configuration Types
 export type Scheme = {
+    SidebarColor: Color3?,
+    HoverColor: Color3?,
+    SelectedColor: Color3?,
+    SecondaryColor: Color3?,
+    DisabledColor: Color3?,
+    OnAccentColor: Color3?,
+    Mono: Font?,
     BackgroundColor: Color3,
     MainColor: Color3,
     AccentColor: Color3,
@@ -110,6 +116,8 @@ export type Notification = {
 }
 
 export type NotificationInfo = {
+    Kind: ("Info" | "Success" | "Warning" | "Error")?,
+    Closable: boolean?,
     Title: string?,
     Description: string,
     Time: (number | Instance)?,
@@ -1294,6 +1302,11 @@ export type WindowAnimations = {
 }
 
 export type WindowInfo = {
+    Subtitle: string?,
+    ShowLogo: boolean?,
+    CornerMarks: boolean?,
+    ActiveMarker: boolean?,
+    Pattern: ("None" | "Grid" | "Dots" | "Hatch")?,
     Title: string?,
     Footer: string?,
     Position: UDim2?,
@@ -1475,6 +1488,21 @@ export type Library = {
     DPIScale: number,
     CornerRadius: number,
     IsLightTheme: boolean,
+    Style: {
+        Grid: number,
+        Stroke: number,
+        Radius: number,
+        Small: number,
+        Caption: number,
+        Heading: number,
+        DialogTitle: number,
+        WindowTitle: number,
+        Fast: number,
+        Normal: number,
+        Slow: number,
+        Body: Enum.Font,
+        Palette: Scheme,
+    },
     Scheme: Scheme,
     Registry: { [GuiObject]: { [string]: string | Color3 | () -> Color3 } },
     Scales: { [GuiObject]: { [string]: any } },
