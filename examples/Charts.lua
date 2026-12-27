@@ -77,14 +77,11 @@ end
 alerts:AddRightGroupbox("Confirmação"):AddButton({
     Text = "Abrir diálogo",
     Func = function()
-        Window:AddDialog(
-            "Demo",
-            {
-                Title = "Revisão",
-                Description = "Conferir a leitura do painel.",
-                FooterButtons = { Close = { Title = "Fechar", Variant = "Primary" } },
-            }
-        )
+        Window:AddDialog("Demo", {
+            Title = "Revisão",
+            Description = "Conferir a leitura do painel.",
+            FooterButtons = { Close = { Title = "Fechar", Variant = "Primary" } },
+        })
     end,
 })
 local layout = view:AddLeftGroupbox("Escala")
