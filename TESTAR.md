@@ -6,3 +6,5 @@
 3. Testar toggle e checkbox ligados, desligados e desativados, botão duplo, confirmação, hover, label longo e divisores com e sem texto.
 
 4. Arrastar slider até os limites e editar 1e9. Conferir foco, busca vazia, reciclagem na rolagem, seleção múltipla, HSV, RGB, atalhos e toque.
+
+5. Exibir os quatro avisos, fechar antes do prazo, conferir timer, tooltip, menu, diálogo e loading. Arrastar, ocultar e reabrir watermark. Verificar texto manual e Unload durante atualização.

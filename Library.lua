@@ -500,7 +500,7 @@ local Templates = {
 
         LoadingIcon = CustomImageManager.GetAsset("LoadingIcon"),
         LoadingIconColor = nil,
-        LoadingIconTweenTime = 1,
+        LoadingIconTweenTime = 0,
 
         CurrentStep = 0,
         TotalSteps = 10,
@@ -3810,19 +3810,44 @@ function Library:AddDraggableImageButton(...)
     return DraggableImageButton
 end
 
---// Watermark - Deprecated \\--
+--// Watermark
 do
-    local WatermarkLabel = Library:AddDraggableLabel("")
-    WatermarkLabel:SetVisible(false)
+    local label = Library:AddDraggableLabel("")
+    local custom: string?
+    local connection: RBXScriptConnection?
+    FillInstance({ FontFace = "Mono", TextSize = Style.Small }, label.Label)
+    label:SetVisible(false)
+
+    local function stop()
+        if connection then
+            connection:Disconnect()
+            connection = nil
+        end
+    end
+    table.insert(Library.UnloadSignals, stop)
 
     function Library:SetWatermark(Text: string)
-        warn("Watermark is deprecated, please use Library:AddDraggableLabel instead.")
-        WatermarkLabel:SetText(Text)
+        stop()
+        custom = Text
+        label:SetText(Text)
     end
 
     function Library:SetWatermarkVisibility(Visible: boolean)
-        warn("Watermark is deprecated, please use Library:AddDraggableLabel instead.")
-        WatermarkLabel:SetVisible(Visible)
+        stop()
+        label:SetVisible(Visible)
+        if not Visible or custom or Library.Unloaded then return end
+
+        local frames, elapsed = 0, 0
+        label:SetText("Basalt")
+        connection = RunService.RenderStepped:Connect(function(dt)
+            frames += 1
+            elapsed += dt
+            if elapsed < 1 then return end
+            local ok, ping = pcall(LocalPlayer.GetNetworkPing, LocalPlayer)
+            local latency = if ok then string.format("%.0f ms", ping * 1000) else "— ms"
+            label:SetText(string.format("Basalt   /   %.0f FPS   /   %s   /   %s", frames / elapsed, latency, os.date("%H:%M:%S")))
+            frames, elapsed = 0, 0
+        end)
     end
 end
 
@@ -3864,7 +3889,7 @@ function Library:AddContextMenu(
         Menu = New("ScrollingFrame", {
             AutomaticCanvasSize = Enum.AutomaticSize.None,
             AutomaticSize = List == 1 and Enum.AutomaticSize.Y or Enum.AutomaticSize.None,
-            BackgroundColor3 = "BackgroundColor",
+            BackgroundColor3 = "MainColor",
             BottomImage = "rbxasset://textures/ui/Scroll/scroll-middle.png",
             CanvasSize = UDim2.fromOffset(0, 0),
             ScrollBarImageColor3 = "OutlineColor",
@@ -4219,8 +4244,8 @@ end))
 
 --// Tooltip \\--
 local TooltipLabel = New("TextLabel", {
-    BackgroundColor3 = "BackgroundColor",
-    TextSize = 14,
+    BackgroundColor3 = "MainColor",
+    TextSize = Style.Small,
     TextWrapped = true,
     Visible = false,
     ZIndex = 30,
@@ -11464,14 +11489,19 @@ function Library:SetNotifySide(Side: "Left" | "Right" | "TopLeft" | "TopRight" |
 end
 
 function Library:Notify(...)
-    local Data = {}
+    local Data: { [string]: any } = {}
     local Info = select(1, ...)
 
     if typeof(Info) == "table" then
-        Data.Title = tostring(Info.Title)
+        local marks = { Info = "[i]", Success = "[+]", Warning = "[!]", Error = "[x]" }
+        local mark = marks[Info.Kind]
+        Data.Title = if Info.Title then tostring(Info.Title) else nil
+        if mark then
+            Data.Title = mark .. "  " .. (Data.Title or Info.Kind)
+        end
         Data.TitleColor = Info.TitleColor
 
-        Data.Description = tostring(Info.Description)
+        Data.Description = if Info.Description then tostring(Info.Description) else nil
         Data.DescriptionColor = Info.DescriptionColor
 
         Data.Time = Info.Time or 5
@@ -11666,7 +11696,7 @@ function Library:Notify(...)
             BackgroundTransparency = 1,
             Size = UDim2.fromScale(0, 0),
             Text = Data.Description,
-            TextColor3 = Data.DescriptionColor or "FontColor",
+            TextColor3 = Data.DescriptionColor or "SecondaryColor",
             TextSize = 14,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextWrapped = true,
@@ -11786,16 +11816,16 @@ function Library:Notify(...)
 
     local TimerHolder = New("Frame", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 7),
+        Size = UDim2.new(1, 0, 0, Style.Grid * 2),
         Visible = (Data.Persist ~= true and typeof(Data.Time) ~= "Instance") or typeof(Data.Steps) == "number",
         Parent = ContentHolder,
     })
     local TimerBar = New("Frame", {
         BackgroundColor3 = "BackgroundColor",
         BorderColor3 = "OutlineColor",
-        BorderSizePixel = 1,
+        BorderSizePixel = 0,
         Position = UDim2.fromOffset(0, 3),
-        Size = UDim2.new(1, 0, 0, 2),
+        Size = UDim2.new(1, 0, 0, Style.Stroke * 2),
         Parent = TimerHolder,
     })
     TimerFill = New("Frame", {
@@ -15439,9 +15469,9 @@ function Library:CreateWindow(WindowInfo)
             AutomaticSize = Enum.AutomaticSize.Y,
             Text = Info.Description,
             TextSize = 14,
-            TextTransparency = Info.DescriptionColor and 0 or 0.2,
+            TextTransparency = 0,
             TextXAlignment = Enum.TextXAlignment.Left,
-            TextColor3 = Info.DescriptionColor or "FontColor",
+            TextColor3 = Info.DescriptionColor or "SecondaryColor",
             TextWrapped = true,
             LayoutOrder = 2,
             ZIndex = 2,
@@ -15624,8 +15654,8 @@ function Library:CreateWindow(WindowInfo)
             local Variant = ButtonInfo.Variant or "Primary"
 
             if Variant == "Primary" then
-                BtnColor = "FontColor"
-                BtnOutline = "FontColor"
+                BtnColor = "AccentColor"
+                BtnOutline = "AccentColor"
             elseif Variant == "Secondary" then
                 BtnColor = "MainColor"
                 BtnOutline = "OutlineColor"
@@ -15662,12 +15692,7 @@ function Library:CreateWindow(WindowInfo)
                 Parent = TextBtn,
             })
 
-            local TextColor = Library.Scheme.FontColor
-            if Variant == "Primary" then
-                TextColor = Library.Scheme.BackgroundColor
-            elseif Variant == "Destructive" then
-                TextColor = Color3.new(1, 1, 1)
-            end
+            local TextColor = Variant == "Primary" and "OnAccentColor" or "FontColor"
 
             local BtnLabel = New("TextLabel", {
                 BackgroundTransparency = 1,
@@ -15719,19 +15744,17 @@ function Library:CreateWindow(WindowInfo)
                 end
             }
 
-            local ActiveColor = typeof(BtnColor) == "Color3" and BtnColor or Library.Scheme[BtnColor]
-            local HoverColor = Variant == "Ghost" and Library.Scheme.MainColor or Library:GetBetterColor(ActiveColor, 10)
 
             TextBtn.MouseEnter:Connect(function()
                 if not IsActive then return end
                 TweenService:Create(TextBtn, Library.TweenInfo, {
-                    BackgroundColor3 = HoverColor
+                    BackgroundColor3 = Variant == "Primary" and Library.Scheme.FontColor or Library.Scheme.HoverColor
                 }):Play()
             end)
             TextBtn.MouseLeave:Connect(function()
                 if not IsActive then return end
                 TweenService:Create(TextBtn, Library.TweenInfo, {
-                    BackgroundColor3 = ActiveColor
+                    BackgroundColor3 = Library.Scheme[BtnColor]
                 }):Play()
             end)
 
@@ -16126,7 +16149,7 @@ function Library:CreateLoading(LoadingInfo)
 
     local SideBar = New("Frame", {
         Name = "SideBar",
-        BackgroundTransparency = 1,
+        BackgroundColor3 = "SidebarColor",
         Position = UDim2.fromOffset(Loading.ContentWidth, 0),
         Size = UDim2.new(0, Loading.ShowSidebar and Loading.SidebarWidth or 0, 1, 0),
         ClipsDescendants = true,
@@ -16624,8 +16647,8 @@ function Library:CreateLoading(LoadingInfo)
             local Variant = ButtonInfo.Variant or "Primary"
 
             if Variant == "Primary" then
-                BtnColor = "FontColor"
-                BtnOutline = "FontColor"
+                BtnColor = "AccentColor"
+                BtnOutline = "AccentColor"
             elseif Variant == "Secondary" then
                 BtnColor = "MainColor"
                 BtnOutline = "OutlineColor"
@@ -16660,12 +16683,7 @@ function Library:CreateLoading(LoadingInfo)
                 Parent = TextBtn,
             })
 
-            local TextColor = Library.Scheme.FontColor
-            if Variant == "Primary" then
-                TextColor = Library.Scheme.BackgroundColor
-            elseif Variant == "Destructive" then
-                TextColor = Color3.new(1, 1, 1)
-            end
+            local TextColor = Variant == "Primary" and "OnAccentColor" or "FontColor"
 
             local BtnLabel = New("TextLabel", {
                 BackgroundTransparency = 1,
@@ -16680,17 +16698,15 @@ function Library:CreateLoading(LoadingInfo)
             ButtonContainer.Size = UDim2.fromOffset(LabelX + 30, 26)
             TextBtn.Size = UDim2.fromOffset(LabelX + 30, 26)
 
-            local ActiveColor = typeof(BtnColor) == "Color3" and BtnColor or Library.Scheme[BtnColor]
-            local HoverColor = Variant == "Ghost" and Library.Scheme.MainColor or Library:GetBetterColor(ActiveColor, 10)
 
             TextBtn.MouseEnter:Connect(function()
                 TweenService:Create(TextBtn, Library.TweenInfo, {
-                    BackgroundColor3 = HoverColor
+                    BackgroundColor3 = Variant == "Primary" and Library.Scheme.FontColor or Library.Scheme.HoverColor
                 }):Play()
             end)
             TextBtn.MouseLeave:Connect(function()
                 TweenService:Create(TextBtn, Library.TweenInfo, {
-                    BackgroundColor3 = ActiveColor
+                    BackgroundColor3 = Library.Scheme[BtnColor]
                 }):Play()
             end)
 
