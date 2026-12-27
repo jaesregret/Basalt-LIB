@@ -414,7 +414,7 @@ local Templates = {
         Footer = "No Footer",
 
         Position = UDim2.fromOffset(6, 6),
-        Size = UDim2.fromOffset(720, 600),
+        Size = UDim2.fromOffset(760, 580),
         IconSize = UDim2.fromOffset(30, 30),
 
         AutoShow = true,
@@ -8850,7 +8850,8 @@ do
                 end
             end
 
-            local X = (Slider.Value - Slider.Min) / (Slider.Max - Slider.Min)
+            local Range = Slider.Max - Slider.Min
+            local X = if Range > 0 then math.clamp((Slider.Value - Slider.Min) / Range, 0, 1) else 0
             local goal = UDim2.new(X, 0, 0, Style.Stroke * 2)
             if fillTween then
                 StopTween(fillTween, true)
@@ -8867,18 +8868,16 @@ do
         end
 
         function Slider:SetMax(Value)
-            assert(Value > Slider.Min, "Max value cannot be less than the current min value.")
-
-            Slider:SetValue(math.clamp(Slider.Value, Slider.Min, Value))
+            assert(typeof(Value) == "number" and Value > Slider.Min, "Max value must be greater than the current min value.")
             Slider.Max = Value
+            Slider:SetValue(math.clamp(Slider.Value, Slider.Min, Slider.Max))
             Slider:Display()
         end
 
         function Slider:SetMin(Value)
-            assert(Value < Slider.Max, "Min value cannot be greater than the current max value.")
-
-            Slider:SetValue(math.clamp(Slider.Value, Value, Slider.Max))
+            assert(typeof(Value) == "number" and Value < Slider.Max, "Min value must be less than the current max value.")
             Slider.Min = Value
+            Slider:SetValue(math.clamp(Slider.Value, Slider.Min, Slider.Max))
             Slider:Display()
         end
 
@@ -8897,7 +8896,7 @@ do
                 return
             end
 
-            Num = math.clamp(Num, Slider.Min, Slider.Max)
+            Num = math.clamp(Round(Num, Slider.Rounding), Slider.Min, Slider.Max)
 
             Slider.Value = Num
             Slider:Display()
@@ -9031,17 +9030,19 @@ do
             end
             local dt = 0
             while IsDragInput(Input) and not Slider.Destroyed do
-                local Location = Mouse.X
+                local Location = if Input.UserInputType == Enum.UserInputType.Touch then Input.Position.X else UserInputService:GetMouseLocation().X
                 local Scale = math.clamp((Location - Bar.AbsolutePosition.X) / math.max(1, Bar.AbsoluteSize.X), 0, 1)
 
                 local OldValue = Slider.Value
-                Slider.Value = Round(Slider.Min + ((Slider.Max - Slider.Min) * Scale), Slider.Rounding)
+                local Range = Slider.Max - Slider.Min
+                Slider.Value = if Range > 0 then math.clamp(Round(Slider.Min + (Range * Scale), Slider.Rounding), Slider.Min, Slider.Max) else Slider.Min
 
                 if Slider.Value ~= OldValue then
                     Slider:Display()
                     Slider:RunChanged()
                 end
-                local x = (Slider.Value - Slider.Min) / (Slider.Max - Slider.Min)
+                local Range = Slider.Max - Slider.Min
+                local x = if Range > 0 then math.clamp((Slider.Value - Slider.Min) / Range, 0, 1) else 0
                 local alpha = if Motion.enabled() then 1 - math.exp(-42 * dt) else 1
                 local current = Fill.Size.X.Scale
                 Fill.Size = UDim2.new(current + (x - current) * alpha, 0, 0, Style.Stroke * 2)
@@ -9049,7 +9050,8 @@ do
             end
             draggingFill = false
             if not Slider.Destroyed and not Library.Unloaded then
-                local x = (Slider.Value - Slider.Min) / (Slider.Max - Slider.Min)
+                local Range = Slider.Max - Slider.Min
+                local x = if Range > 0 then math.clamp((Slider.Value - Slider.Min) / Range, 0, 1) else 0
                 fillTween = Motion.create(Fill, Library.TweenInfo, { Size = UDim2.new(x, 0, 0, Style.Stroke * 2) })
                 fillTween:Play()
             end
@@ -12805,6 +12807,7 @@ function Library:CreateWindow(WindowInfo)
 
         DividerLine = New("Frame", {
             BackgroundColor3 = "OutlineColor",
+            BackgroundTransparency = 1,
             Position = UDim2.fromOffset(InitialLeftWidth, 0),
             Size = UDim2.new(0, 1, 1, -21),
             Parent = MainFrame,
@@ -13163,24 +13166,27 @@ function Library:CreateWindow(WindowInfo)
 
         --// Tabs \\--
         Tabs = New("ScrollingFrame", {
-            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            AutomaticCanvasSize = Enum.AutomaticSize.X,
             BackgroundColor3 = "SidebarColor",
             CanvasSize = UDim2.fromScale(0, 0),
             Position = UDim2.fromOffset(0, 49),
             ScrollBarImageTransparency = 1,
             ScrollBarThickness = 0,
-            Size = UDim2.new(0, InitialLeftWidth, 1, -70),
+            ScrollingDirection = Enum.ScrollingDirection.X,
+            Size = UDim2.new(1, 0, 0, 44),
             Parent = MainFrame,
         })
         New("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
             Padding = UDim.new(0, TabButtonsStyle.Gap),
             Parent = Tabs,
         })
         New("UIPadding", {
-            PaddingBottom = UDim.new(0, TabButtonsStyle.Padding),
-            PaddingLeft = UDim.new(0, TabButtonsStyle.Padding),
-            PaddingRight = UDim.new(0, TabButtonsStyle.Padding),
-            PaddingTop = UDim.new(0, TabButtonsStyle.Padding),
+            PaddingBottom = UDim.new(0, 4),
+            PaddingLeft = UDim.new(0, 8),
+            PaddingRight = UDim.new(0, 8),
+            PaddingTop = UDim.new(0, 4),
             Parent = Tabs,
         })
 
@@ -13192,8 +13198,8 @@ function Library:CreateWindow(WindowInfo)
             end,
             ClipsDescendants = true,
             Name = "Container",
-            Position = UDim2.new(1, 0, 0, 49),
-            Size = UDim2.new(1, -InitialLeftWidth - 1, 1, -70),
+            Position = UDim2.new(0, 0, 0, 94),
+            Size = UDim2.new(1, 0, 1, -115),
             Parent = MainFrame,
         })
         New("UIPadding", {
@@ -13497,6 +13503,30 @@ function Library:CreateWindow(WindowInfo)
         end
     end
 
+    function Window:GetSize()
+        return MainFrame.Size
+    end
+
+    function Window:SetSize(Size)
+        assert(typeof(Size) == "UDim2", "Size must be a UDim2")
+        local Width = math.max(Library.MinSize.X, Size.X.Offset)
+        local Height = math.max(Library.MinSize.Y, Size.Y.Offset)
+        MainFrame.Size = UDim2.new(Size.X.Scale, Width, Size.Y.Scale, Height)
+        for _, Tab in Library.Tabs do
+            Tab:Resize(true)
+        end
+    end
+
+    function Window:SetWidth(Width)
+        assert(typeof(Width) == "number", "Width must be a number")
+        Window:SetSize(UDim2.new(MainFrame.Size.X.Scale, Width, MainFrame.Size.Y.Scale, MainFrame.Size.Y.Offset))
+    end
+
+    function Window:SetHeight(Height)
+        assert(typeof(Height) == "number", "Height must be a number")
+        Window:SetSize(UDim2.new(MainFrame.Size.X.Scale, MainFrame.Size.X.Offset, MainFrame.Size.Y.Scale, Height))
+    end
+
     function Window:IsSidebarCompacted()
         return IsCompact
     end
@@ -13510,23 +13540,10 @@ function Library:CreateWindow(WindowInfo)
     end
 
     function Window:SetSidebarWidth(Width)
-        Width = math.clamp(Width, 48, MainFrame.Size.X.Offset - WindowInfo.MinContainerWidth - 1)
-
-        DividerLine.Position = UDim2.fromOffset(Width, 0)
-
-        TitleHolder.Size = UDim2.new(0, Width, 1, 0)
-        RightWrapper.Size = UDim2.new(1, -Width - 57 - 1, 1, -16)
-        Tabs.Size = UDim2.new(0, Width, 1, -70)
-        Container.Size = UDim2.new(1, -Width - 1, 1, -70)
-
-        if WindowInfo.EnableCompacting then
-            ApplyCompact()
-        end
-
-        RefreshWindowTitleSize()
-        if not IsCompact then
-            LastExpandedWidth = Width
-        end
+        -- Compatibility shim: tabs are horizontal in this build, so sidebar width is no longer used.
+        Width = math.max(48, tonumber(Width) or 48)
+        LastExpandedWidth = Width
+        return Width
     end
 
     function Window:ShowTabInfo(Name, Description)
@@ -13655,7 +13672,7 @@ function Library:CreateWindow(WindowInfo)
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, 40),
+                Size = UDim2.fromOffset(132, 36),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
@@ -15303,7 +15320,7 @@ function Library:CreateWindow(WindowInfo)
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, 40),
+                Size = UDim2.fromOffset(132, 36),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
@@ -15696,7 +15713,7 @@ function Library:CreateWindow(WindowInfo)
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, 40),
+                Size = UDim2.fromOffset(132, 36),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
