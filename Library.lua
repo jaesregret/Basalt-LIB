@@ -13191,8 +13191,8 @@ function Library:CreateWindow(WindowInfo)
         })
 
         --// Container \\--
-        Container = New("Frame", {
-            AnchorPoint = Vector2.new(1, 0),
+Container = New("Frame", {
+    AnchorPoint = Vector2.new(0, 0),
             BackgroundColor3 = function()
                 return Library.Scheme.BackgroundColor
             end,
