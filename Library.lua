@@ -12882,8 +12882,10 @@ function Library:CreateWindow(WindowInfo)
             Parent = TitleHolder,
         })
 
-        if WindowInfo.Icon then
-            WindowIcon = Library:CreateIcon(Library:GetCustomIcon(WindowInfo.Icon), {
+        local CustomWindowIcon = WindowInfo.Icon and Library:GetCustomIcon(WindowInfo.Icon)
+
+        if CustomWindowIcon then
+            WindowIcon = Library:CreateIcon(CustomWindowIcon, {
                 Size = WindowInfo.IconSize,
                 Parent = TitleHolder,
             })
