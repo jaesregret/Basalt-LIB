@@ -2911,9 +2911,9 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
     end
 
     if Showing then
-        local TweenInfo = Library.TabTransitionInfo
-            or TweenInfo.new(Style.Slow, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-        local Offset = Library.TabSwipeOffset or Style.Travel
+        local TransitionInfo = Library.TabTransitionInfo
+            or TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+        local Offset = math.max(1, Library.TabSwipeOffset or math.min(Style.Travel, 18))
         local SwipeFrom = string.lower(Library.TabSwipeFrom or "bottom")
         local StartPosition
         local StartingPositions = {
@@ -2947,7 +2947,7 @@ function Library:PlayTabAnimation(Tab, Showing: boolean, OnComplete: (() -> ())?
         TabContainer.Position = StartPosition
         TabContainer.Visible = true
 
-        local Tween = Motion.create(TabContainer, TweenInfo, {
+        local Tween = Motion.create(TabContainer, TransitionInfo, {
             Position = UDim2.fromScale(0, 0)
         })
 
@@ -15106,6 +15106,7 @@ Container = New("Frame", {
             end
 
             local WindowSizeBeforeTabChange = MainFrame.Size
+            local WindowPositionBeforeTabChange = MainFrame.Position
 
             if Library.ActiveTab then
                 Library.ActiveTab:Hide()
@@ -15119,7 +15120,15 @@ Container = New("Frame", {
 
             Library:PlayTabAnimation(Tab, true)
             Tab:RefreshSides()
+
             MainFrame.Size = WindowSizeBeforeTabChange
+            MainFrame.Position = WindowPositionBeforeTabChange
+            task.defer(function()
+                if not Library.Unloaded and MainFrame and MainFrame.Parent then
+                    MainFrame.Size = WindowSizeBeforeTabChange
+                    MainFrame.Position = WindowPositionBeforeTabChange
+                end
+            end)
 
             if Library.Searching then
                 Library:UpdateSearch(Library.SearchText)
