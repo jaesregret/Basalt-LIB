@@ -16451,7 +16451,10 @@ Container = New("Frame", {
     end
 
     local FloatingCloseRequested = false
+    local FloatingToggleRequested = false
     local FloatingToggleButton = nil
+    local FloatingWindowSize = MainFrame.Size
+    local FloatingWindowPosition = MainFrame.Position
 
     function Window:Toggle(Value: boolean?)
         if Value ~= nil and Library.Toggled == Value and MainFrame.Visible == Value then
@@ -16474,27 +16477,43 @@ Container = New("Frame", {
             Library.Toggled = not Library.Toggled
         end
 
+        local UseFloatingToggleAnimation = FloatingToggleRequested and FloatingToggleButton ~= nil
         local UseFloatingCloseAnimation = FloatingCloseRequested and not Library.Toggled
+        FloatingToggleRequested = false
         FloatingCloseRequested = false
 
-        if UseFloatingCloseAnimation and Motion.enabled() and FloatingToggleButton then
-            local OriginalSize = MainFrame.Size
-            local OriginalPosition = MainFrame.Position
+        if UseFloatingToggleAnimation and Motion.enabled() then
             local ButtonCenter = FloatingToggleButton.AbsolutePosition + (FloatingToggleButton.AbsoluteSize / 2)
-            MainFrame.Visible = true
             MainFrame.Parent = ScreenGui
-            local CloseTween = Motion.create(MainFrame, Library.WindowAnimationInfo, {
-                Size = UDim2.fromOffset(4, 4),
-                Position = UDim2.fromOffset(ButtonCenter.X, ButtonCenter.Y),
-            })
-            CloseTween.Completed:Once(function(State)
-                if State == Enum.PlaybackState.Completed and not Library.Unloaded and not Library.Toggled then
-                    MainFrame.Visible = false
-                    MainFrame.Size = OriginalSize
-                    MainFrame.Position = OriginalPosition
-                end
-            end)
-            CloseTween:Play()
+
+            if Library.Toggled then
+                FloatingWindowSize = MainFrame.Size
+                FloatingWindowPosition = MainFrame.Position
+                MainFrame.Size = UDim2.fromOffset(4, 4)
+                MainFrame.Position = UDim2.fromOffset(ButtonCenter.X, ButtonCenter.Y)
+                MainFrame.Visible = true
+
+                local OpenTween = Motion.create(MainFrame, Library.WindowAnimationInfo, {
+                    Size = FloatingWindowSize,
+                    Position = FloatingWindowPosition,
+                })
+                OpenTween:Play()
+            else
+                local OriginalSize = MainFrame.Size
+                local OriginalPosition = MainFrame.Position
+                local CloseTween = Motion.create(MainFrame, Library.WindowAnimationInfo, {
+                    Size = UDim2.fromOffset(4, 4),
+                    Position = UDim2.fromOffset(ButtonCenter.X, ButtonCenter.Y),
+                })
+                CloseTween.Completed:Once(function(State)
+                    if State == Enum.PlaybackState.Completed and not Library.Unloaded and not Library.Toggled then
+                        MainFrame.Visible = false
+                        MainFrame.Size = FloatingWindowSize or OriginalSize
+                        MainFrame.Position = FloatingWindowPosition or OriginalPosition
+                    end
+                end)
+                CloseTween:Play()
+            end
         elseif Motion.enabled() and Library.Animations.ToggleWindow == true then
             if not FadeGroup then
                 FadeGroup = New("CanvasGroup", {
@@ -16569,18 +16588,14 @@ Container = New("Frame", {
     FloatingToggleButton = New("ImageButton", {
         Name = "VortexFloatingToggle",
         AnchorPoint = Vector2.new(1, 1),
-        BackgroundColor3 = "AccentColor",
-        BackgroundTransparency = 0,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
         Position = UDim2.new(1, -24, 1, -24),
         Size = UDim2.fromOffset(48, 48),
         Image = "",
         AutoButtonColor = false,
         ZIndex = 1000,
         Parent = ScreenGui,
-    })
-    New("UICorner", {
-        CornerRadius = UDim.new(1, 0),
-        Parent = FloatingToggleButton,
     })
     New("ImageLabel", {
         Name = "VortexIcon",
@@ -16656,6 +16671,7 @@ Container = New("Frame", {
             FloatingMoved = false
             return
         end
+        FloatingToggleRequested = true
         if Library.Toggled then
             FloatingCloseRequested = true
         end
