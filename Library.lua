@@ -16491,6 +16491,7 @@ Container = New("Frame", {
     local FloatingWindowScale = MainFrame:FindFirstChildOfClass("UIScale")
     local FloatingOriginalScale = FloatingWindowScale and FloatingWindowScale.Scale or 1
     local FloatingShrinkScale = 0.025
+    local FloatingAnimationInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
     local function GetFloatingButtonPosition()
         local ButtonCenter = FloatingToggleButton.AbsolutePosition + (FloatingToggleButton.AbsoluteSize / 2)
@@ -16538,10 +16539,10 @@ Container = New("Frame", {
                 FloatingWindowScale.Scale = FloatingShrinkScale
                 MainFrame.Visible = true
 
-                local OpenTween = Motion.create(MainFrame, Library.WindowAnimationInfo, {
+                local OpenTween = TweenService:Create(MainFrame, FloatingAnimationInfo, {
                     Position = FloatingWindowPosition,
                 })
-                local OpenScaleTween = Motion.create(FloatingWindowScale, Library.WindowAnimationInfo, {
+                local OpenScaleTween = TweenService:Create(FloatingWindowScale, FloatingAnimationInfo, {
                     Scale = FloatingOriginalScale,
                 })
                 OpenTween:Play()
@@ -16550,10 +16551,10 @@ Container = New("Frame", {
                 local OriginalSize = MainFrame.Size
                 local OriginalPosition = MainFrame.Position
                 local TargetPosition = GetFloatingButtonPosition()
-                local CloseTween = Motion.create(MainFrame, Library.WindowAnimationInfo, {
+                local CloseTween = TweenService:Create(MainFrame, FloatingAnimationInfo, {
                     Position = TargetPosition,
                 })
-                local CloseScaleTween = Motion.create(FloatingWindowScale, Library.WindowAnimationInfo, {
+                local CloseScaleTween = TweenService:Create(FloatingWindowScale, FloatingAnimationInfo, {
                     Scale = FloatingShrinkScale,
                 })
                 CloseTween.Completed:Once(function(State)
