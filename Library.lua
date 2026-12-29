@@ -16450,6 +16450,9 @@ Container = New("Frame", {
         return Dialog
     end
 
+    local FloatingCloseRequested = false
+    local FloatingToggleButton = nil
+
     function Window:Toggle(Value: boolean?)
         if Value ~= nil and Library.Toggled == Value and MainFrame.Visible == Value then
             return
@@ -16471,7 +16474,28 @@ Container = New("Frame", {
             Library.Toggled = not Library.Toggled
         end
 
-        if Motion.enabled() and Library.Animations.ToggleWindow == true then
+        local UseFloatingCloseAnimation = FloatingCloseRequested and not Library.Toggled
+        FloatingCloseRequested = false
+
+        if UseFloatingCloseAnimation and Motion.enabled() and FloatingToggleButton then
+            local OriginalSize = MainFrame.Size
+            local OriginalPosition = MainFrame.Position
+            local ButtonCenter = FloatingToggleButton.AbsolutePosition + (FloatingToggleButton.AbsoluteSize / 2)
+            MainFrame.Visible = true
+            MainFrame.Parent = ScreenGui
+            local CloseTween = Motion.create(MainFrame, Library.WindowAnimationInfo, {
+                Size = UDim2.fromOffset(4, 4),
+                Position = UDim2.fromOffset(ButtonCenter.X, ButtonCenter.Y),
+            })
+            CloseTween.Completed:Once(function(State)
+                if State == Enum.PlaybackState.Completed and not Library.Unloaded and not Library.Toggled then
+                    MainFrame.Visible = false
+                    MainFrame.Size = OriginalSize
+                    MainFrame.Position = OriginalPosition
+                end
+            end)
+            CloseTween:Play()
+        elseif Motion.enabled() and Library.Animations.ToggleWindow == true then
             if not FadeGroup then
                 FadeGroup = New("CanvasGroup", {
                     BackgroundTransparency = 1,
@@ -16542,19 +16566,33 @@ Container = New("Frame", {
     end
 
     --// Floating Window Toggle \\--
-    local FloatingToggleButton = New("TextButton", {
+    FloatingToggleButton = New("ImageButton", {
         Name = "VortexFloatingToggle",
         AnchorPoint = Vector2.new(1, 1),
-        BackgroundTransparency = 1,
+        BackgroundColor3 = "AccentColor",
+        BackgroundTransparency = 0,
         Position = UDim2.new(1, -24, 1, -24),
         Size = UDim2.fromOffset(48, 48),
-        Text = "V",
-        TextColor3 = "AccentColor",
-        TextSize = 27,
-        Font = Enum.Font.GothamBold,
+        Image = "",
         AutoButtonColor = false,
         ZIndex = 1000,
         Parent = ScreenGui,
+    })
+    New("UICorner", {
+        CornerRadius = UDim.new(1, 0),
+        Parent = FloatingToggleButton,
+    })
+    New("ImageLabel", {
+        Name = "VortexIcon",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundTransparency = 1,
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromScale(0.68, 0.68),
+        Image = "rbxassetid://115015562457461",
+        ImageColor3 = Color3.new(1, 1, 1),
+        ScaleType = Enum.ScaleType.Fit,
+        ZIndex = 1001,
+        Parent = FloatingToggleButton,
     })
     local FloatingDragging = false
     local FloatingDragInput = nil
@@ -16617,6 +16655,9 @@ Container = New("Frame", {
         if FloatingMoved then
             FloatingMoved = false
             return
+        end
+        if Library.Toggled then
+            FloatingCloseRequested = true
         end
         Window:Toggle()
     end)
