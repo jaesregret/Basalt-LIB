@@ -16539,10 +16539,10 @@ Container = New("Frame", {
                 FloatingWindowScale.Scale = FloatingShrinkScale
                 MainFrame.Visible = true
 
-                local OpenTween = TweenService:Create(MainFrame, FloatingAnimationInfo, {
+                local OpenTween = Motion.create(MainFrame, FloatingAnimationInfo, {
                     Position = FloatingWindowPosition,
                 })
-                local OpenScaleTween = TweenService:Create(FloatingWindowScale, FloatingAnimationInfo, {
+                local OpenScaleTween = Motion.create(FloatingWindowScale, FloatingAnimationInfo, {
                     Scale = FloatingOriginalScale,
                 })
                 OpenTween:Play()
@@ -16551,10 +16551,10 @@ Container = New("Frame", {
                 local OriginalSize = MainFrame.Size
                 local OriginalPosition = MainFrame.Position
                 local TargetPosition = GetFloatingButtonPosition()
-                local CloseTween = TweenService:Create(MainFrame, FloatingAnimationInfo, {
+                local CloseTween = Motion.create(MainFrame, FloatingAnimationInfo, {
                     Position = TargetPosition,
                 })
-                local CloseScaleTween = TweenService:Create(FloatingWindowScale, FloatingAnimationInfo, {
+                local CloseScaleTween = Motion.create(FloatingWindowScale, FloatingAnimationInfo, {
                     Scale = FloatingShrinkScale,
                 })
                 CloseTween.Completed:Once(function(State)
