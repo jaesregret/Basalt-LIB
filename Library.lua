@@ -16556,7 +16556,68 @@ Container = New("Frame", {
         ZIndex = 1000,
         Parent = ScreenGui,
     })
+    local FloatingDragging = false
+    local FloatingDragInput = nil
+    local FloatingDragStart = nil
+    local FloatingStartPosition = nil
+    local FloatingMoved = false
+
+    FloatingToggleButton.InputBegan:Connect(function(Input)
+        if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then
+            return
+        end
+
+        FloatingDragging = true
+        FloatingMoved = false
+        FloatingDragStart = Input.Position
+        FloatingStartPosition = FloatingToggleButton.Position
+        FloatingDragInput = Input
+
+        local EndConnection
+        EndConnection = Input.Changed:Connect(function()
+            if Input.UserInputState == Enum.UserInputState.End then
+                FloatingDragging = false
+                FloatingDragInput = nil
+                if EndConnection then
+                    EndConnection:Disconnect()
+                end
+            end
+        end)
+    end)
+
+    UserInputService.InputChanged:Connect(function(Input)
+        if not FloatingDragging or not FloatingDragStart or not FloatingStartPosition then
+            return
+        end
+
+        if Input.UserInputType ~= Enum.UserInputType.MouseMovement and Input.UserInputType ~= Enum.UserInputType.Touch then
+            return
+        end
+
+        if FloatingDragInput and FloatingDragInput.UserInputType == Enum.UserInputType.Touch and Input ~= FloatingDragInput then
+            return
+        end
+
+        local Delta = Input.Position - FloatingDragStart
+        if math.abs(Delta.X) > 5 or math.abs(Delta.Y) > 5 then
+            FloatingMoved = true
+        end
+
+        if FloatingMoved then
+            FloatingToggleButton.Position = UDim2.new(
+                FloatingStartPosition.X.Scale,
+                FloatingStartPosition.X.Offset + Delta.X,
+                FloatingStartPosition.Y.Scale,
+                FloatingStartPosition.Y.Offset + Delta.Y
+            )
+        end
+    end)
+
     FloatingToggleButton.MouseButton1Click:Connect(function()
+        if FloatingMoved then
+            FloatingMoved = false
+            return
+        end
         Window:Toggle()
     end)
     Window.FloatingToggleButton = FloatingToggleButton
