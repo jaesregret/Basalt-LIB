@@ -13178,19 +13178,20 @@ function Library:CreateWindow(WindowInfo)
 
         --// Tabs \\--
         Tabs = New("ScrollingFrame", {
-            AutomaticCanvasSize = Enum.AutomaticSize.X,
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
             BackgroundColor3 = "SidebarColor",
             CanvasSize = UDim2.fromScale(0, 0),
             Position = UDim2.fromOffset(0, 49),
             ScrollBarImageTransparency = 1,
             ScrollBarThickness = 0,
-            ScrollingDirection = Enum.ScrollingDirection.X,
-            Size = UDim2.new(1, 0, 0, 44),
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            Size = UDim2.new(0, InitialLeftWidth, 1, -69),
             Parent = MainFrame,
         })
         New("UIListLayout", {
-            FillDirection = Enum.FillDirection.Horizontal,
-            VerticalAlignment = Enum.VerticalAlignment.Center,
+            FillDirection = Enum.FillDirection.Vertical,
+            HorizontalAlignment = Enum.HorizontalAlignment.Center,
+            SortOrder = Enum.SortOrder.LayoutOrder,
             Padding = UDim.new(0, TabButtonsStyle.Gap),
             Parent = Tabs,
         })
@@ -13210,8 +13211,8 @@ Container = New("Frame", {
     end,
     ClipsDescendants = true,
     Name = "Container",
-    Position = UDim2.new(0, 0, 0, 94),
-    Size = UDim2.new(1, 0, 1, -115),
+    Position = UDim2.new(0, InitialLeftWidth, 0, 49),
+    Size = UDim2.new(1, -InitialLeftWidth, 1, -69),
     Parent = MainFrame,
 })
         New("UIPadding", {
@@ -13552,9 +13553,16 @@ Container = New("Frame", {
     end
 
     function Window:SetSidebarWidth(Width)
-        -- Compatibility shim: tabs are horizontal in this build, so sidebar width is no longer used.
-        Width = math.max(48, tonumber(Width) or 48)
+        Width = math.max(WindowInfo.MinSidebarWidth, tonumber(Width) or InitialLeftWidth)
+        Width = math.min(Width, math.max(WindowInfo.MinSidebarWidth, MainFrame.AbsoluteSize.X - 180))
         LastExpandedWidth = Width
+        Tabs.Size = UDim2.new(0, Width, 1, -69)
+        Container.Position = UDim2.new(0, Width, 0, 49)
+        Container.Size = UDim2.new(1, -Width, 1, -69)
+        DividerLine.Position = UDim2.fromOffset(Width, 0)
+        TitleHolder.Size = UDim2.new(0, Width, 1, 0)
+        RightWrapper.Size = UDim2.new(1, -Width - 57 - 1, 1, -16)
+        RefreshWindowTitleSize()
         return Width
     end
 
@@ -13684,7 +13692,7 @@ Container = New("Frame", {
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.fromOffset(132, 36),
+                Size = UDim2.new(1, -(TabButtonsStyle.Padding * 2), 0, 36),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
@@ -13696,10 +13704,10 @@ Container = New("Frame", {
 
             if TabButtonsStyle.Indicator then
                 TabIndicator = New("Frame", {
-                    AnchorPoint = Vector2.new(1, 0.5),
+                    AnchorPoint = Vector2.new(0, 0.5),
                     BackgroundColor3 = "AccentColor",
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0, -2, 0.5, 0),
+                    Position = UDim2.new(0, 0, 0.5, 0),
                     Size = UDim2.fromOffset(TabButtonsStyle.IndicatorWidth, TabButtonsStyle.IndicatorHeight),
                     Parent = TabButton,
                 })
@@ -15332,7 +15340,7 @@ Container = New("Frame", {
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.fromOffset(132, 36),
+                Size = UDim2.new(1, -(TabButtonsStyle.Padding * 2), 0, 36),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
@@ -15344,10 +15352,10 @@ Container = New("Frame", {
 
             if TabButtonsStyle.Indicator then
                 TabIndicator = New("Frame", {
-                    AnchorPoint = Vector2.new(1, 0.5),
+                    AnchorPoint = Vector2.new(0, 0.5),
                     BackgroundColor3 = "AccentColor",
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0, -2, 0.5, 0),
+                    Position = UDim2.new(0, 0, 0.5, 0),
                     Size = UDim2.fromOffset(TabButtonsStyle.IndicatorWidth, TabButtonsStyle.IndicatorHeight),
                     Parent = TabButton,
                 })
@@ -15725,7 +15733,7 @@ Container = New("Frame", {
             TabButton = New("TextButton", {
                 BackgroundColor3 = "SelectedColor",
                 BackgroundTransparency = 1,
-                Size = UDim2.fromOffset(132, 36),
+                Size = UDim2.new(1, -(TabButtonsStyle.Padding * 2), 0, 36),
                 Text = "",
                 LayoutOrder = Order,
                 Parent = Tabs,
@@ -15737,10 +15745,10 @@ Container = New("Frame", {
 
             if TabButtonsStyle.Indicator then
                 TabIndicator = New("Frame", {
-                    AnchorPoint = Vector2.new(1, 0.5),
+                    AnchorPoint = Vector2.new(0, 0.5),
                     BackgroundColor3 = "AccentColor",
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0, -2, 0.5, 0),
+                    Position = UDim2.new(0, 0, 0.5, 0),
                     Size = UDim2.fromOffset(TabButtonsStyle.IndicatorWidth, TabButtonsStyle.IndicatorHeight),
                     Parent = TabButton,
                 })
