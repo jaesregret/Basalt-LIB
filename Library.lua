@@ -16541,6 +16541,30 @@ Container = New("Frame", {
         return Window:Toggle(Value)
     end
 
+    --// Floating Window Toggle \\--
+    local FloatingToggleButton = New("TextButton", {
+        Name = "VortexFloatingToggle",
+        AnchorPoint = Vector2.new(1, 1),
+        BackgroundTransparency = 1,
+        Position = UDim2.new(1, -24, 1, -24),
+        Size = UDim2.fromOffset(48, 48),
+        Text = "V",
+        TextColor3 = "AccentColor",
+        TextSize = 27,
+        Font = Enum.Font.GothamBold,
+        AutoButtonColor = false,
+        ZIndex = 1000,
+        Parent = ScreenGui,
+    })
+    FloatingToggleButton.MouseButton1Click:Connect(function()
+        Window:Toggle()
+    end)
+    Window.FloatingToggleButton = FloatingToggleButton
+
+    function Window:SetFloatingToggleVisible(Visible: boolean)
+        FloatingToggleButton.Visible = Visible == true
+    end
+
     if WindowInfo.EnableSidebarResize then
         local Threshold = (WindowInfo.MinSidebarWidth + WindowInfo.SidebarCompactWidth) * WindowInfo.SidebarCollapseThreshold
         local StartPos, StartWidth
