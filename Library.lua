@@ -16477,7 +16477,7 @@ Container = New("Frame", {
             Library.Toggled = not Library.Toggled
         end
 
-        local UseFloatingToggleAnimation = FloatingToggleRequested and FloatingToggleButton ~= nil
+        local UseFloatingToggleAnimation = FloatingToggleButton ~= nil
         local UseFloatingCloseAnimation = FloatingCloseRequested and not Library.Toggled
         FloatingToggleRequested = false
         FloatingCloseRequested = false
