@@ -852,9 +852,16 @@ function Motion.timer(bar, duration, reverse)
     end
     local elapsed = 0
     local connection
+    local finished = false
     local function finish()
-        connection:Disconnect()
-        Motion.timers[connection] = nil
+        if finished then
+            return
+        end
+        finished = true
+        if connection then
+            connection:Disconnect()
+            Motion.timers[connection] = nil
+        end
     end
     connection = RunService.Heartbeat:Connect(function(dt)
         if not Motion.enabled() or not bar.Parent then
@@ -16638,7 +16645,7 @@ Container = New("Frame", {
         end)
     end)
 
-    UserInputService.InputChanged:Connect(function(Input)
+    GiveSignal(UserInputService.InputChanged:Connect(function(Input)
         if not FloatingDragging or not FloatingDragStart or not FloatingStartPosition then
             return
         end
@@ -16664,7 +16671,7 @@ Container = New("Frame", {
                 FloatingStartPosition.Y.Offset + Delta.Y
             )
         end
-    end)
+    end))
 
     FloatingToggleButton.MouseButton1Click:Connect(function()
         if FloatingMoved then
