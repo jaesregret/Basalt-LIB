@@ -16638,6 +16638,18 @@ Container = New("Frame", {
     end
 
     --// Floating Window Toggle \\--
+    local FloatingIconAsset = "rbxassetid://115015562457461"
+    pcall(function()
+        local AssetLoader = getcustomasset or getsynasset
+        if type(writefile) == "function" and type(AssetLoader) == "function" then
+            local IconFile = "VortexFloatingIcon.png"
+            if type(isfile) ~= "function" or not isfile(IconFile) then
+                writefile(IconFile, game:HttpGet("https://raw.githubusercontent.com/richardcastanheiro-dev/Basalt-LIB/main/image.png"))
+            end
+            FloatingIconAsset = AssetLoader(IconFile)
+        end
+    end)
+
     FloatingToggleButton = New("ImageButton", {
         Name = "VortexFloatingToggle",
         AnchorPoint = Vector2.new(1, 1),
@@ -16656,7 +16668,7 @@ Container = New("Frame", {
         BackgroundTransparency = 1,
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromScale(0.68, 0.68),
-        Image = "rbxassetid://115015562457461",
+        Image = FloatingIconAsset,
         ImageColor3 = Color3.new(1, 1, 1),
         ScaleType = Enum.ScaleType.Fit,
         ZIndex = 1001,
