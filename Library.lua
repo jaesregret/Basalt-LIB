@@ -16645,7 +16645,7 @@ Container = New("Frame", {
         end)
     end)
 
-    GiveSignal(UserInputService.InputChanged:Connect(function(Input)
+    Library:GiveSignal(UserInputService.InputChanged:Connect(function(Input)
         if not FloatingDragging or not FloatingDragStart or not FloatingStartPosition then
             return
         end
