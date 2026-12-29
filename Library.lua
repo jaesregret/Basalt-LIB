@@ -16662,6 +16662,32 @@ Container = New("Frame", {
         ZIndex = 1001,
         Parent = FloatingToggleButton,
     })
+    local FloatingHubName = New("TextLabel", {
+        Name = "FloatingHubName",
+        AnchorPoint = Vector2.new(1, 0.5),
+        BackgroundColor3 = Library.Scheme.MainColor,
+        BackgroundTransparency = 0.12,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, -10, 0.5, 0),
+        Size = UDim2.fromOffset(160, 34),
+        Font = Enum.Font.GothamBold,
+        Text = tostring(WindowInfo.Title or "VORTEX"),
+        TextColor3 = Library.Scheme.FontColor,
+        TextSize = 14,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        ZIndex = 1001,
+        Parent = FloatingToggleButton,
+    })
+    New("UIPadding", {
+        PaddingLeft = UDim.new(0, 8),
+        PaddingRight = UDim.new(0, 10),
+        Parent = FloatingHubName,
+    })
+    New("UICorner", {
+        CornerRadius = UDim.new(0, 8),
+        Parent = FloatingHubName,
+    })
     local FloatingDragging = false
     local FloatingDragInput = nil
     local FloatingDragStart = nil
