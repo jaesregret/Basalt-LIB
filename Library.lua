@@ -16846,7 +16846,12 @@ Container = New("Frame", {
         end
 
         if Input.KeyCode == Library.ToggleKeybind then
-            Library:Toggle()
+            -- Route the hotkey through the same animated path as the floating button.
+            FloatingToggleRequested = FloatingToggleButton ~= nil
+            if Library.Toggled then
+                FloatingCloseRequested = true
+            end
+            Window:Toggle()
         end
     end))
 
