@@ -13553,9 +13553,14 @@ Container = New("Frame", {
     end
 
     function Window:SetSidebarWidth(Width)
-        Width = math.max(WindowInfo.MinSidebarWidth, tonumber(Width) or InitialLeftWidth)
-        Width = math.min(Width, math.max(WindowInfo.MinSidebarWidth, MainFrame.AbsoluteSize.X - 180))
-        LastExpandedWidth = Width
+        Width = tonumber(Width) or InitialLeftWidth
+        if Width <= WindowInfo.SidebarCompactWidth then
+            Width = WindowInfo.SidebarCompactWidth
+        else
+            Width = math.max(WindowInfo.MinSidebarWidth, Width)
+            LastExpandedWidth = Width
+        end
+        Width = math.min(Width, math.max(WindowInfo.SidebarCompactWidth, MainFrame.AbsoluteSize.X - 180))
         Tabs.Size = UDim2.new(0, Width, 1, -69)
         Container.Position = UDim2.new(0, Width, 0, 49)
         Container.Size = UDim2.new(1, -Width, 1, -69)
