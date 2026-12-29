@@ -16462,6 +16462,19 @@ Container = New("Frame", {
     local FloatingToggleButton = nil
     local FloatingWindowSize = MainFrame.Size
     local FloatingWindowPosition = MainFrame.Position
+    local FloatingWindowScale = MainFrame:FindFirstChildOfClass("UIScale")
+    local FloatingOriginalScale = FloatingWindowScale and FloatingWindowScale.Scale or 1
+    local FloatingShrinkScale = 0.025
+
+    local function GetFloatingButtonPosition()
+        local ButtonCenter = FloatingToggleButton.AbsolutePosition + (FloatingToggleButton.AbsoluteSize / 2)
+        local FrameSize = MainFrame.AbsoluteSize
+        local Anchor = MainFrame.AnchorPoint
+        return UDim2.fromOffset(
+            ButtonCenter.X - FrameSize.X * 0.5 + FrameSize.X * Anchor.X,
+            ButtonCenter.Y - FrameSize.Y * 0.5 + FrameSize.Y * Anchor.Y
+        )
+    end
 
     function Window:Toggle(Value: boolean?)
         if Value ~= nil and Library.Toggled == Value and MainFrame.Visible == Value then
@@ -16485,41 +16498,48 @@ Container = New("Frame", {
         end
 
         local UseFloatingToggleAnimation = FloatingToggleButton ~= nil
-        local UseFloatingCloseAnimation = FloatingCloseRequested and not Library.Toggled
         FloatingToggleRequested = false
         FloatingCloseRequested = false
 
-        if UseFloatingToggleAnimation and Motion.enabled() then
-            local ButtonCenter = FloatingToggleButton.AbsolutePosition + (FloatingToggleButton.AbsoluteSize / 2)
+        if UseFloatingToggleAnimation and Motion.enabled() and FloatingWindowScale then
             MainFrame.Parent = ScreenGui
 
             if Library.Toggled then
                 FloatingWindowSize = MainFrame.Size
                 FloatingWindowPosition = MainFrame.Position
-                MainFrame.Size = UDim2.fromOffset(4, 4)
-                MainFrame.Position = UDim2.fromOffset(ButtonCenter.X, ButtonCenter.Y)
+                FloatingOriginalScale = FloatingWindowScale.Scale
+                MainFrame.Position = GetFloatingButtonPosition()
+                FloatingWindowScale.Scale = FloatingShrinkScale
                 MainFrame.Visible = true
 
                 local OpenTween = Motion.create(MainFrame, Library.WindowAnimationInfo, {
-                    Size = FloatingWindowSize,
                     Position = FloatingWindowPosition,
                 })
+                local OpenScaleTween = Motion.create(FloatingWindowScale, Library.WindowAnimationInfo, {
+                    Scale = FloatingOriginalScale,
+                })
                 OpenTween:Play()
+                OpenScaleTween:Play()
             else
                 local OriginalSize = MainFrame.Size
                 local OriginalPosition = MainFrame.Position
+                local TargetPosition = GetFloatingButtonPosition()
                 local CloseTween = Motion.create(MainFrame, Library.WindowAnimationInfo, {
-                    Size = UDim2.fromOffset(4, 4),
-                    Position = UDim2.fromOffset(ButtonCenter.X, ButtonCenter.Y),
+                    Position = TargetPosition,
+                })
+                local CloseScaleTween = Motion.create(FloatingWindowScale, Library.WindowAnimationInfo, {
+                    Scale = FloatingShrinkScale,
                 })
                 CloseTween.Completed:Once(function(State)
                     if State == Enum.PlaybackState.Completed and not Library.Unloaded and not Library.Toggled then
                         MainFrame.Visible = false
                         MainFrame.Size = FloatingWindowSize or OriginalSize
                         MainFrame.Position = FloatingWindowPosition or OriginalPosition
+                        FloatingWindowScale.Scale = FloatingOriginalScale
                     end
                 end)
                 CloseTween:Play()
+                CloseScaleTween:Play()
             end
         elseif Motion.enabled() and Library.Animations.ToggleWindow == true then
             if not FadeGroup then
