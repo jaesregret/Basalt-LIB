@@ -185,12 +185,12 @@ local Style = {
     Normal = 0.20,
     Slow = 0.26,
     Palette = {
-        BackgroundColor = Color3.fromHex("101010"),
-        SidebarColor = Color3.fromHex("151515"),
-        MainColor = Color3.fromHex("1C1C1C"),
-        HoverColor = Color3.fromHex("292929"),
-        SelectedColor = Color3.fromHex("303030"),
-        OutlineColor = Color3.fromHex("383838"),
+        BackgroundColor = Color3.fromHex("0B1724"),
+        SidebarColor = Color3.fromHex("0D2032"),
+        MainColor = Color3.fromHex("12283B"),
+        HoverColor = Color3.fromHex("1A3850"),
+        SelectedColor = Color3.fromHex("214B68"),
+        OutlineColor = Color3.fromHex("2A4D68"),
         AccentColor = Color3.fromHex("FF3737"),
         FontColor = Color3.fromHex("FFFFFF"),
         SecondaryColor = Color3.fromHex("A0A0A0"),
@@ -12789,6 +12789,7 @@ function Library:CreateWindow(WindowInfo)
             BackgroundColor3 = function()
                 return Library.Scheme.BackgroundColor
             end,
+            BackgroundTransparency = 0.14,
             Name = "Main",
             Text = "",
             Position = WindowInfo.Position,
@@ -15104,6 +15105,8 @@ Container = New("Frame", {
                 return
             end
 
+            local WindowSizeBeforeTabChange = MainFrame.Size
+
             if Library.ActiveTab then
                 Library.ActiveTab:Hide()
             end
@@ -15116,6 +15119,7 @@ Container = New("Frame", {
 
             Library:PlayTabAnimation(Tab, true)
             Tab:RefreshSides()
+            MainFrame.Size = WindowSizeBeforeTabChange
 
             if Library.Searching then
                 Library:UpdateSearch(Library.SearchText)
